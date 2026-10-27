@@ -1,0 +1,101 @@
+Sprint 2 Plan: 
+ 
+Goal: MVP of FridgeWatch 
+ 
+User Stories this Covers: 
+ 
+1)​ As a user, I want to create an account and securely log in so that I can access my 
+refrigerator inventory. 
+2)​ As a user, I want to manually add food items to my inventory so that I can track my food 
+items 
+3)​ As a user, I want to view the food items saved in my inventory so that I know what food I 
+currently have. 
+—---------------------------------------------------------------------------------------------------------------------------- 
+Features: 
+1.​ Register/ log in (US1) 
+2.​ Add a food item (required name, optional printed expiration date, opened date, shelf-life 
+days) (US2) 
+3.​ View the inventory list with a status label (Fresh/ Expiring soon / Expired) (US3) 
+4.​ Delete an item (US2) 
+5.​ Small dashboard banner, e.g. “2 items expiring soon, 1 expired” (US3) 
+ 
+Technologies from presentation: 
+-​
+Languages: Typescript, Python 
+-​
+Frontend Framework: React 
+-​
+Backend Framework: FastAPI REST API 
+-​
+Storage/Database: PostgreSQL 
+ 
+Links: 
+-​
+Repo: https://github.com/andrewli4938/Fridge-Watch 
+-​
+Scrum board: https://github.com/users/andrewli4938/projects/1/views/1 
+-​
+Latest release plan: 
+ 
+Release Plan (revison 4)
+-​
+Read CONTRACT.md in repo 
+ 
+Work split: 
+# Name 
+Job 
+Setup 
+
+1  
+Database and items API (GET/POST 
+/items, DELETE /items/{id}) 
+Empty FastAPI project and the 
+database 
+2  
+Login/register API and the expiration 
+status calculation 
+None (works inside #1’s project once 
+it’s pushed, but can use contract to 
+start right away) 
+3 Rin 
+Inventory list page with status labels 
+Empty React + TypeScript project 
+4  
+Login page and add-item form 
+None (works inside person 3’s project 
+once it’s pushed, but can use 
+contract to start right away) 
+5 Jennifer 
+Delete button, dashboard summary 
+line, README on how to run 
+everything, checks integration 
+None 
+Everyone tests their own piece before merging, and fixes bugs in their own piece 
+ 
+ 
+Dependencies: 
+-​
+Persons 1 and 3: push your empty project right away and tell the group chat. Everyone 
+else: start from the contract right away, and add your files to the project once it’s pushed.  
+-​
+Person 2: write the status calculation as its own file (backend/expiration.py) so 
+person 1 can import it into GET /items. Until it’s ready, person 1 can return 
+"status": "unknown". 
+-​
+Persons 3, 4, and 5 share one frontend project, so each keeps to separate files: 
+pages/InventoryList.tsx (3), pages/Login.tsx and pages/AddItem.tsx (4), 
+and components/Banner.tsx and components/DeleteButton.tsx (5). Person 3 
+imports the banner and delete button into the list page.  
+ 
+Auth must not block anyone: 
+Until login works, the backend pretends the user is user_id = 1. Login gets swapped in at the 
+end. If it’s still broken late, we demo with one default user. Person 1 writes 
+get_current_user_id() returning 1 for now. Person 2 later changes that one function to 
+read the login token. 
+ 
+How to use the AI agent: 
+Paste in CONTRACT.md and this whole doc, tell the agent which row is yours. Ask for one small 
+thing at a time, and run what it gives you before moving on. 
+ 
+Done when: “We can log in, add an item, see it with the right label, and delete it. The banner is 
+‘if time.’” 
