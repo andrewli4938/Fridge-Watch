@@ -1,0 +1,159 @@
+Release Plan 
+FridgeWatch — Version 1 
+Team Name: Rush Hour​
+Product Name: FridgeWatch​
+Release Name: Version 1​
+Release Date: December 1, 2026​
+Revision Number: 3.0​
+Revision Date: October 13, 2026​
+Development Period: October 6 – November 30, 2026​
+Development Methodology: Scrum (Four Two-Week Sprints) 
+ 
+1. High-Level Release Goals 
+G1 — Food Inventory Management 
+Enable users to maintain an accurate digital inventory of food stored in their refrigerator. 
+The application will support: 
+●​ Manually adding packaged, homemade, and unpackaged food items. 
+●​ Scanning multiple product barcodes using an available camera. 
+●​ Reviewing and editing suggested inventory entries before saving. 
+●​ Viewing all active refrigerator inventory items. 
+●​ Searching, sorting, and filtering inventory. 
+●​ Editing and deleting inventory items. 
+●​ Tracking whether applicable food packaging has been opened. 
+●​ Recording opening and preparation dates. 
+●​ Marking food as consumed or discarded. 
+●​ Maintaining independent records for identical products. 
+G2 — Food Expiration Management 
+Help users identify food approaching its expected expiration date so they can prioritize 
+consuming it and reduce food waste. 
+The application will support: 
+●​ Manually entering optional printed expiration dates. 
+
+●​ Recording preparation and opening dates. 
+●​ Specifying expected shelf-life durations. 
+●​ Calculating effective expiration dates from available information. 
+●​ Recalculating effective dates when relevant item information changes. 
+●​ Allowing users to override calculated expiration dates. 
+●​ Automatically categorizing food by expiration status. 
+●​ Displaying expiration statuses alongside inventory items. 
+●​ Providing dashboard alerts for expiring and expired food. 
+●​ Navigating from dashboard alerts to affected inventory items. 
+G3 — User Accounts and Shared Refrigerators 
+Allow users to securely access their refrigerator inventory and collaborate with household 
+members. 
+The application will support: 
+●​ Email and password registration. 
+●​ User login and logout. 
+●​ Creating a refrigerator. 
+●​ Joining an existing refrigerator through an invitation link. 
+●​ Viewing and managing shared refrigerator inventory. 
+●​ Leaving a refrigerator without deleting inventory belonging to remaining members. 
+ 
+2. Sprint Schedule and User Stories 
+Sprint 1 — Basic Inventory Management 
+Dates: October 6–19, 2026 
+Sprint Goal: Establish the refrigerator-associated inventory model and implement basic manual 
+food entry and persistent inventory viewing, and deploy an HTTP website. Investigate mobile 
+browser compatibility. 
+ 
+User Story 1.1 - Register, Log In, and Log Out 
+Goal: G3​
+Priority: High​
+Story Points: 5 
+
+As a user, I want to create an account and securely log in so that I can access my refrigerator 
+inventory. 
+User Story 1.2 -  Manually Add Food Items 
+Priority: High​
+Story Points: 3 
+As a user, I want to manually add food items to my inventory so that I can track my food items 
+Task:  
+-​
+Create PostgreSQL database schema, with required fields 
+-​
+Bootstrap FastAPI backend server, discuss finalize folder structure (bootstrap), first API 
+endpoint /home 
+User Story 1.3 - View Saved Inventory​
+Priority: High​
+Story Points: 3 
+As a user, I want to view the food items saved in my inventory so that I know what food I 
+currently have. 
+ 
+Sprint 2 — Core Inventory and UI: 
+Dates: October 20 – November 2, 2026 
+Sprint Goal: Complete inventory CRUD, expiration calculations and alerts, search and filtering, 
+authentication, and the unified review buffer. 
+User Story 2.1 - Edit and Remove Inventory Items 
+Goal: G1​
+Priority: High​
+Story Points: 3 
+As a user, I want to edit and remove food items so that my refrigerator inventory accurately 
+reflects the food I currently have. 
+User Story 2.2 - Search, Sort, and Filter Inventory 
+Goal: G1​
+Priority: High​
+Story Points: 5 
+
+As a user, I want to search, sort, and filter my refrigerator inventory so that I can quickly locate 
+specific food items. 
+User Story 2.3 - View Expiration Statuses and Dashboard Alerts 
+Goal: G2​
+Priority: High​
+Story Points: 5 
+As a user, I want to see which food items are approaching or past their expiration dates so that I 
+can prioritize consuming them and reduce food waste. 
+User Story 2.4 - Review and Confirm Inventory Entries 
+Goal: G1​
+Priority: High​
+Story Points: 5 
+As a user, I want to review and edit suggested inventory information before saving so that my 
+refrigerator inventory contains accurate information. 
+ 
+Sprint 3 — Expiration Date Management 
+Implementation and Barcode 
+Dates: November 3–16, 2026 
+Sprint Goal: Deliver barcode paths for expiration date management via calculations or manual 
+entry 
+User Story 3.1 - Calculate Effective Expiration Dates 
+Goal: G2​
+Priority: High​
+Story Points: 5 
+As a user, I want FridgeWatch to calculate expiration dates based on when food was opened or 
+prepared so that I can better track its expected remaining usable life. 
+User Story 3.2 - Scan Multiple Products 
+
+Goal: G1​
+Priority: High​
+Story Points: 8 
+As a user, I want to scan multiple food products using a camera so that I can add packaged 
+groceries without manually entering each product. 
+ 
+Sprint 4 — Reliability and Release Preparation 
+Dates: November 17–30, 2026 
+Sprint Goal: Validate integrated functionality, improve reliability. 
+User Story 4.1 - Create a Refrigerator 
+Goal: G3​
+Priority: High​
+Story Points: 3 
+As a registered user, I want to create a refrigerator so that I can organize and manage my food 
+inventory. 
+User Story 4.2 -  Generate Invitation Links and Join Refrigerators 
+Goal: G3​
+Priority: High​
+Story Points: 5 
+As a user, I want to invite household members to my refrigerator so that we can collaboratively 
+manage our food inventory. 
+User Story 4.3 -  View and Manage Shared Inventory 
+Goal: G3​
+Priority: High​
+Story Points: 3 
+As a refrigerator member, I want to view and modify shared inventory so that everyone in my 
+household can keep our food records updated. 
+User Story 4.4 - Leave a Refrigerator 
+
+Goal: G3​
+Priority: High​
+Story Points: 3 
+As a refrigerator member, I want to leave a shared refrigerator so that I can stop participating in 
+that household's inventory. 
+ 
