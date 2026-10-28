@@ -1,5 +1,19 @@
 # FridgeWatch
 
+## Frontend setup
+
+The React + TypeScript frontend lives in `frontend/`. Use Node.js 22.12 or newer:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+The app intentionally renders a blank page until feature work begins. See
+[the frontend README](frontend/README.md) for the setup explanation, checks, and
+instructions for adding shadcn/ui components.
+
 ## Contributors
 - **Rin Kaur**
 - **Andrew Li**
