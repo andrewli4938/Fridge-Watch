@@ -51,7 +51,7 @@ Database and items API (GET/POST
 /items, DELETE /items/{id}) 
 Empty FastAPI project and the 
 database 
-2  
+2 Israel
 Login/register API and the expiration 
 status calculation 
 None (works inside #1’s project once 
