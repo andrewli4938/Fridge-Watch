@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 
-import { StatusBadge } from '@/components/StatusBadge'
+import { InventoryRow } from '@/components/InventoryRow'
+import { InventoryWarnings } from '@/components/InventoryWarnings'
 import { Button } from '@/components/ui/Button'
 import type { FoodItem } from '@/types/foodItem'
 
@@ -15,16 +16,6 @@ interface InventoryListProps {
   renderItemAction?: (item: FoodItem) => ReactNode
 }
 
-function formatExpiration(date: string | null): string {
-  if (!date) return 'Not set'
-  // Contract dates have no time zone. UTC prevents a date shifting back a day.
-  const parsedDate = new Date(`${date}T00:00:00Z`)
-  if (Number.isNaN(parsedDate.getTime())) return 'Not set'
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC',
-  }).format(parsedDate)
-}
-
 export function InventoryList({
   items, isLoading = false, error = null, isPreview = false,
   onRetry, onAddFood, banner, renderItemAction,
@@ -36,7 +27,7 @@ export function InventoryList({
         {isPreview && <span className="text-xs text-muted-foreground">Preview data</span>}
       </header>
 
-      {banner && <div className="mb-8">{banner}</div>}
+      {!isLoading && !error && <div className="mb-8">{banner ?? <InventoryWarnings items={items} />}</div>}
 
       <section aria-labelledby="inventory-heading" aria-busy={isLoading}>
         <div className="mb-4 flex items-center justify-between gap-4">
@@ -70,18 +61,7 @@ export function InventoryList({
               </thead>
               <tbody className="divide-y">
                 {items.map((item) => (
-                  <tr key={item.id} className="transition-colors hover:bg-muted/30">
-                    <th scope="row" className="px-4 py-5 font-normal sm:px-6">
-                      <div className="mb-2 break-words text-base sm:text-lg">{item.name}</div>
-                      <StatusBadge status={item.status} />
-                    </th>
-                    <td className={`px-4 py-5 text-right text-xs tabular-nums sm:px-6 sm:text-base ${item.status === 'expired' ? 'text-red-800' : item.status === 'expiring_soon' ? 'text-amber-900' : 'text-muted-foreground'}`}>
-                      {item.effective_expiration_date ? (
-                        <time dateTime={item.effective_expiration_date}>{formatExpiration(item.effective_expiration_date)}</time>
-                      ) : 'Not set'}
-                    </td>
-                    {renderItemAction && <td className="pr-3">{renderItemAction(item)}</td>}
-                  </tr>
+                  <InventoryRow key={item.id} item={item} renderItemAction={renderItemAction} />
                 ))}
               </tbody>
             </table>
