@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 
+import { DeleteButton } from '@/components/DeleteButton'
 import { InventoryList } from '@/pages/InventoryList'
 import { fetchItems } from '@/api'
 import { previewItems } from '@/data/previewItems'
@@ -42,6 +43,18 @@ export function App() {
         setError(null)
         setRequestNumber((value) => value + 1)
       }}
+      renderItemAction={
+        isPreview
+          ? undefined
+          : (item) => (
+              <DeleteButton
+                itemId={item.id}
+                onDeleted={(deletedId) => {
+                  setItems((prev) => prev.filter((current) => current.id !== deletedId))
+                }}
+              />
+            )
+      }
     />
   )
 }
