@@ -1,3 +1,47 @@
+import { useEffect, useState } from 'react'
+
+import { InventoryList } from '@/pages/InventoryList'
+import { fetchItems } from '@/api'
+import { previewItems } from '@/data/previewItems'
+import type { FoodItem } from '@/types/foodItem'
+
+const isPreview = import.meta.env.DEV && !import.meta.env.VITE_API_URL
+
 export function App() {
-  return null
+  const [items, setItems] = useState<FoodItem[]>(isPreview ? previewItems : [])
+  const [isLoading, setIsLoading] = useState(!isPreview)
+  const [error, setError] = useState<string | null>(null)
+  const [requestNumber, setRequestNumber] = useState(0)
+
+  useEffect(() => {
+    if (isPreview) return
+    const controller = new AbortController()
+
+    fetchItems({ signal: controller.signal })
+      .then(setItems)
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted) {
+          setError(cause instanceof Error ? cause.message : 'Could not load your food. Please try again.')
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoading(false)
+      })
+
+    return () => controller.abort()
+  }, [requestNumber])
+
+  return (
+    <InventoryList
+      items={items}
+      isLoading={isLoading}
+      error={error}
+      isPreview={isPreview}
+      onRetry={() => {
+        setIsLoading(true)
+        setError(null)
+        setRequestNumber((value) => value + 1)
+      }}
+    />
+  )
 }
