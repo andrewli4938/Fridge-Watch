@@ -47,6 +47,7 @@ The API contract is the team's shared language between frontend and backend.
 1. **Branch per Task**: Create a feature branch from main for each task (e.g., `feat/add-item-endpoint`, `feat/inventory-list-page`).
 2. **Work → Test → PR → Review → Merge**: No shortcuts. Every piece of code follows this path.
 3. **Communicate Blockers Early**: If you're stuck for more than 30 minutes, post in the group chat. Don't wait until standup.
+4. **For any Bootstrapping -> e.g Creating folders**: Create a branch, never work on main directly and create a pull request.
 
 ## Governance
 

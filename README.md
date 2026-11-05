@@ -48,3 +48,4 @@ Fridge-Watch/
 │       └── DEFINITION_OF_DONE.md # Checklist a task must meet before it can be merged
 │
 └── README.md                     # Project overview and setup
+
