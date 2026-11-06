@@ -42,6 +42,7 @@ Fridge-Watch/
 │   ├── pull_request_template.md
 │   └── skills/                # Spec Kit commands for GitHub Copilot (generated)
 ├── .claude/skills/            # Spec Kit commands for Claude Code (generated)
+├── .cursor/skills/            # Spec Kit commands for Cursor (generated)
 ├── .specify/                  # GitHub Spec Kit
 │   ├── memory/constitution.md # Team constitution: rules for humans and agents
 │   ├── templates/             # Spec, plan, and tasks templates

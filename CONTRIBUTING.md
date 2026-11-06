@@ -33,21 +33,29 @@ git checkout -b <type>/<issue-number>-<short-description>
 
 ## 3. Write the spec (user stories)
 
-User stories are built with [GitHub Spec Kit](https://github.com/github/spec-kit). The Spec
-Kit commands are already in the repo for Claude Code (`.claude/skills/`) and GitHub Copilot
-(`.github/skills/`), so there is nothing to install.
+User stories are built with [GitHub Spec Kit](https://github.com/github/spec-kit). The commands
+are already in the repo for Claude Code (`.claude/skills/`), Cursor (`.cursor/skills/`) and
+GitHub Copilot (`.github/skills/`), so there's nothing to install.
 
-1. `/speckit-specify` and paste the user story issue. This creates `specs/NNN-feature-name/spec.md`.
-2. `/speckit-clarify` (optional) to resolve open questions.
-3. `/speckit-plan` with the stack and constraints. This creates `plan.md` and supporting files.
-4. `/speckit-tasks` to create `tasks.md`.
-5. Commit the spec folder and push. Put its link in the issue's **Spec link** field.
-6. `/speckit-implement`, or write the code yourself from `tasks.md`.
+| Step | Command | Output |
+|---|---|---|
+| 1. Specify | `/speckit-specify` + paste the user story issue | `specs/NNN-name/spec.md` |
+| 2. Clarify (optional) | `/speckit-clarify` | open questions resolved in `spec.md` |
+| 3. Plan | `/speckit-plan` + stack and constraints | `plan.md`, `research.md`, `data-model.md`, `contracts/` |
+| 4. Tasks | `/speckit-tasks` | `tasks.md`, each task with a done check |
+| 5. Analyze (optional) | `/speckit-analyze` | consistency report across spec, plan and tasks |
+| 6. Implement | `/speckit-implement`, or code it yourself from `tasks.md` | code and tests |
 
-Tasks and bugs whose issue already lists clear acceptance criteria can skip the spec.
+- Commit the spec folder before the code and put its link in the issue's **Spec link** field,
+  so reviewers can check the code against it.
+- `spec.md` says what and why, never how. Technical choices go in `plan.md`.
+- Anything in `contracts/` must agree with `docs/api-contract.md`. If it doesn't, change the
+  shared contract in its own PR first.
+- `.specify/feature.json` tracks your active feature. It's local and gitignored.
+- Tasks and bugs whose issue already lists clear acceptance criteria can skip the spec.
 
 If your tool doesn't have Spec Kit commands, copy `.specify/templates/spec-template.md` into a
-new `specs/NNN-feature-name/spec.md` and fill it in by hand.
+new `specs/NNN-name/spec.md` and fill it in by hand.
 
 ## 4. Code
 
