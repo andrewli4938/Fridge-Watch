@@ -1,0 +1,53 @@
+name: Bug
+description: Something that worked, or should work per a spec, is broken.
+title: "Bug: <what is wrong>"
+labels: ["type: bug"]
+projects: ["andrewli4938/1"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should happen
+      description: Quote the spec, acceptance criterion, or docs/api-contract.md line if there is one.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start backend and frontend from main at commit ...
+        2. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options: ["backend", "frontend", "database", "docs / tooling"]
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options: ["Blocks the demo", "Breaks a feature", "Minor / cosmetic"]
+    validations:
+      required: true
+  - type: input
+    id: story
+    attributes:
+      label: Related story or PR
+      placeholder: "#21, #15"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      render: shell
