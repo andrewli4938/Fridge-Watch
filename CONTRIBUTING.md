@@ -1,0 +1,72 @@
+# Contributing to FridgeWatch
+
+Every change follows the same path:
+
+**Issue → Branch → Spec → Code → PR → Review → Merge**
+
+The rules behind this are in the [constitution](.specify/memory/constitution.md). Coding
+agents follow the same rules through [AGENTS.md](AGENTS.md).
+
+## 1. Start from an issue
+
+- Find your issue on the [Scrum board](https://github.com/users/andrewli4938/projects/1/views/1),
+  or create one with **New issue** and pick a template: user story, task, or bug.
+- No issue, no branch. If you are about to do work that has no issue (setup, refactors,
+  docs), create a task issue for it first.
+- Assign yourself and move the card to **In Progress**.
+- IDs come from the release plan: stories are `US-1.1`, tasks under them are `US-1.1-T1`.
+
+## 2. Create a branch
+
+```bash
+git checkout main
+git pull
+git checkout -b <type>/<issue-number>-<short-description>
+```
+
+| Type | Use for | Example |
+|---|---|---|
+| `feat` | new behavior | `feat/23-login-api` |
+| `fix` | bug fix | `fix/31-null-expiration-status` |
+| `chore` | setup, tooling, refactors | `chore/40-add-pytest` |
+| `docs` | documentation only | `docs/42-update-readme` |
+
+## 3. Write the spec (user stories)
+
+User stories are built with [GitHub Spec Kit](https://github.com/github/spec-kit). The Spec
+Kit commands are already in the repo for Claude Code (`.claude/skills/`) and GitHub Copilot
+(`.github/skills/`), so there is nothing to install.
+
+1. `/speckit-specify` and paste the user story issue. This creates `specs/NNN-feature-name/spec.md`.
+2. `/speckit-clarify` (optional) to resolve open questions.
+3. `/speckit-plan` with the stack and constraints. This creates `plan.md` and supporting files.
+4. `/speckit-tasks` to create `tasks.md`.
+5. Commit the spec folder and push. Put its link in the issue's **Spec link** field.
+6. `/speckit-implement`, or write the code yourself from `tasks.md`.
+
+Tasks and bugs whose issue already lists clear acceptance criteria can skip the spec.
+
+If your tool doesn't have Spec Kit commands, copy `.specify/templates/spec-template.md` into a
+new `specs/NNN-feature-name/spec.md` and fill it in by hand.
+
+## 4. Code
+
+- Follow [code style](docs/code-style.md) and the [API contract](docs/api-contract.md).
+  Change the contract first, and announce it in the group chat, if your work needs a change.
+- Write the tests in [testing.md](docs/testing.md).
+- You must be able to explain every line you submit, including code an agent wrote.
+
+## 5. Open a pull request
+
+- Open the PR against `main`. The template asks for the issue link and the Definition of Done.
+- The description MUST include `Closes #<issue-number>`. That links the PR to the issue and
+  closes the issue on merge. Use `Refs #<issue-number>` for partial work.
+- Keep PRs small: one issue per PR.
+- Move the card to **In Review** and ask a teammate to review.
+
+## 6. Review and merge
+
+- At least one teammate approves before merging.
+- Reviewers check the [Definition of Done](docs/definition-of-done.md), confirm the PR links an
+  issue, and confirm the code matches the spec when there is one.
+- After merging, delete the branch. The issue closes automatically.
