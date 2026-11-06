@@ -82,5 +82,5 @@ body:
   - type: markdown
     attributes:
       value: |
-        **Done means** (see the Definition of Done in `docs/`): a PR that says `Closes #<this issue>`, tests for backend code,
+        **Done means** (see `docs/definition-of-done.md`): a PR that says `Closes #<this issue>`, tests for backend code,
         a written manual check for frontend code, `docs/api-contract.md` and README updated if affected, and one teammate's approval.
