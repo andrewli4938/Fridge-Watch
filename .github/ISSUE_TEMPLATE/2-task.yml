@@ -9,7 +9,7 @@ body:
       value: |
         A **task** is one PR. Create it as a **sub-issue** of its story, and title it with the story ID plus a task number,
         for example `US-2.1-T2: Add PATCH /items/{id} endpoint`. Tasks can come straight from the story's `tasks.md`
-        (Spec Kit `/speckit.tasks`) or be written by hand.
+        (Spec Kit `/speckit-tasks`) or be written by hand.
   - type: input
     id: story
     attributes:

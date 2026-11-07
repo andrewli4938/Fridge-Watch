@@ -7,7 +7,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        A **story** is one user-visible capability from the release plan in `docs/planning/`. It is the input to `/speckit.specify`:
+        A **story** is one user-visible capability from the release plan in `docs/planning/`. It is the input to `/speckit-specify`:
         paste this issue (title + body) after the command and Spec Kit turns it into `specs/NNN-<name>/spec.md`.
         Describe **what** and **why** only. How to build it (files, endpoints, libraries) goes in the plan and in task issues.
         Use the release plan's ID in the title, for example `US-2.1: Edit and remove inventory items`.
@@ -90,7 +90,7 @@ body:
     id: questions
     attributes:
       label: Open questions
-      description: Anything the team has not decided yet. Spec Kit marks these as [NEEDS CLARIFICATION]; resolve them with /speckit.clarify.
+      description: Anything the team has not decided yet. Spec Kit marks these as [NEEDS CLARIFICATION]; resolve them with /speckit-clarify.
   - type: textarea
     id: dependencies
     attributes:
@@ -100,7 +100,7 @@ body:
     id: spec
     attributes:
       label: Spec link
-      description: Fill in after running /speckit.specify. Link to specs/NNN-<name>/spec.md on the feature branch.
+      description: Fill in after running /speckit-specify. Link to specs/NNN-<name>/spec.md on the feature branch.
   - type: markdown
     attributes:
       value: |
