@@ -39,10 +39,8 @@ Fridge-Watch/
 ├── CONTRIBUTING.md            # Issue → branch → spec → PR workflow
 ├── .github/
 │   ├── ISSUE_TEMPLATE/        # User story, task, and bug templates
-│   ├── pull_request_template.md
-│   └── skills/                # Spec Kit commands for GitHub Copilot (generated)
-├── .claude/skills/            # Spec Kit commands for Claude Code (generated)
-├── .cursor/skills/            # Spec Kit commands for Cursor (generated)
+│   └── pull_request_template.md
+├── .claude/skills/            # Spec Kit commands, read by Claude Code, Cursor and Copilot (generated)
 ├── .specify/                  # GitHub Spec Kit
 │   ├── memory/constitution.md # Team constitution: rules for humans and agents
 │   ├── templates/             # Spec, plan, and tasks templates

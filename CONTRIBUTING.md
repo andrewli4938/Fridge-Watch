@@ -34,8 +34,9 @@ git checkout -b <type>/<issue-number>-<short-description>
 ## 3. Write the spec (user stories)
 
 User stories are built with [GitHub Spec Kit](https://github.com/github/spec-kit). The commands
-are already in the repo for Claude Code (`.claude/skills/`), Cursor (`.cursor/skills/`) and
-GitHub Copilot (`.github/skills/`), so you don't need to install anything to use them.
+are already in the repo in `.claude/skills/`, so you don't need to install anything to use them.
+One copy serves every tool we use: Claude Code reads that folder, Cursor reads it for
+compatibility, and GitHub Copilot in VS Code reads it in local Agent mode.
 
 You only need the `specify` CLI to upgrade Spec Kit or add another agent's commands. Install it
 with [uv](https://docs.astral.sh/uv/):
