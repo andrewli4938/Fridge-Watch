@@ -35,7 +35,16 @@ git checkout -b <type>/<issue-number>-<short-description>
 
 User stories are built with [GitHub Spec Kit](https://github.com/github/spec-kit). The commands
 are already in the repo for Claude Code (`.claude/skills/`), Cursor (`.cursor/skills/`) and
-GitHub Copilot (`.github/skills/`), so there's nothing to install.
+GitHub Copilot (`.github/skills/`), so you don't need to install anything to use them.
+
+You only need the `specify` CLI to upgrade Spec Kit or add another agent's commands. Install it
+with [uv](https://docs.astral.sh/uv/):
+
+```bash
+uv tool install specify-cli --from git+https://github.com/github/spec-kit.git
+specify integration list        # see installed integrations
+specify integration upgrade     # refresh the generated commands and templates
+```
 
 | Step | Command | Output |
 |---|---|---|
