@@ -30,6 +30,9 @@ from an issue on the Scrum board, user stories get a spec in `specs/` first (Git
 and every pull request links its issue with `Closes #<number>`. Coding agents read
 [AGENTS.md](AGENTS.md).
 
+- **Creating / working on new issues:** [docs/workflow.md](docs/workflow.md) explains user
+  stories, tasks, and how they connect to specs, with a worked example.
+
 ## Repository layout
 
 ```text
@@ -51,6 +54,7 @@ Fridge-Watch/
 │   ├── code-style.md          # Naming, typing, imports, git conventions
 │   ├── testing.md             # What must be tested and how
 │   ├── definition-of-done.md  # Checklist before merge
+│   ├── workflow.md            # How stories, tasks, and specs fit together
 │   └── planning/              # Release plan and sprint plans
 ├── backend/                   # FastAPI app
 └── frontend/                  # React + TypeScript app
