@@ -15,9 +15,10 @@ agents follow the same rules through [AGENTS.md](AGENTS.md).
 - Find your issue on the [Scrum board](https://github.com/users/andrewli4938/projects/1/views/1),
   or create one with **New issue** and pick a template: user story, task, or bug.
 - No issue, no branch. If you are about to do work that has no issue (setup, refactors,
-  docs), create a task issue for it first.
+  docs), create a task issue titled `Chore: ...` for it first.
 - Assign yourself and move the card to **In Progress**.
 - IDs come from the release plan: stories are `US-1.1`, tasks under them are `US-1.1-T1`.
+  See [docs/workflow.md](docs/workflow.md).
 
 ## 2. Create a branch
 
@@ -57,10 +58,13 @@ specify integration upgrade     # refresh the generated commands and templates
 | 3. Plan | `/speckit-plan` + stack and constraints | `plan.md`, `research.md`, `data-model.md`, `contracts/` |
 | 4. Tasks | `/speckit-tasks` | `tasks.md`, each task with a done check |
 | 5. Analyze (optional) | `/speckit-analyze` | consistency report across spec, plan and tasks |
-| 6. Implement | `/speckit-implement`, or code it yourself from `tasks.md` | code and tests |
+| 6. Implement | `/speckit-implement <task IDs>`, or code it yourself from `tasks.md` | code and tests |
 
-- Commit the spec folder before the code and put its link in the issue's **Spec link** field,
-  so reviewers can check the code against it.
+- Merge the spec PR with `Refs #<story>` (not `Closes`) before any code, and put its link in
+  the story's **Spec link** field, so reviewers can check the code against it.
+- Then group the `tasks.md` items into 2 to 5 task sub-issues, and tell `/speckit-implement`
+  which IDs to do, e.g. `/speckit-implement T001–T006 only`.
+- Once merged, `spec.md` is the source of truth. Change requirements there, not in the story issue.
 - `spec.md` says what and why, never how. Technical choices go in `plan.md`.
 - Anything in `contracts/` must agree with `docs/api-contract.md`. If it doesn't, change the
   shared contract in its own PR first.

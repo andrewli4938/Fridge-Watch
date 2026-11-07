@@ -1,5 +1,5 @@
 name: User story
-description: A feature from the release plan, written from the user's point of view. Becomes one Spec Kit spec.
+description: A feature from the release plan. Becomes one Spec Kit spec.
 title: "US-X.Y: <short story name>"
 labels: ["type: story"]
 projects: ["andrewli4938/1"]
@@ -7,25 +7,13 @@ body:
   - type: markdown
     attributes:
       value: |
-        A **story** is one user-visible capability from the release plan in `docs/planning/`. It is the input to `/speckit-specify`:
-        paste this issue (title + body) after the command and Spec Kit turns it into `specs/NNN-<name>/spec.md`.
-        Describe **what** and **why** only. How to build it (files, endpoints, libraries) goes in the plan and in task issues.
-        Use the release plan's ID in the title, for example `US-2.1: Edit and remove inventory items`.
+        Keep this short. Paste it into `/speckit-specify`, which writes the full spec in `specs/NNN-<name>/spec.md`.
+        Once the spec merges, the spec is the source of truth, not this issue.
   - type: dropdown
     id: sprint
     attributes:
       label: Sprint
       options: ["Sprint 1", "Sprint 2", "Sprint 3", "Sprint 4"]
-    validations:
-      required: true
-  - type: dropdown
-    id: goal
-    attributes:
-      label: Release goal
-      options:
-        - "G1: Food inventory management"
-        - "G2: Food expiration management"
-        - "G3: User accounts and shared refrigerators"
     validations:
       required: true
   - type: dropdown
@@ -44,64 +32,16 @@ body:
     id: story
     attributes:
       label: User story
-      description: One sentence in the form "As a <user>, I want <capability> so that <benefit>."
       placeholder: As a user, I want to edit a food item so that my inventory matches what is in my fridge.
     validations:
       required: true
   - type: textarea
-    id: scenarios
+    id: notes
     attributes:
-      label: Acceptance scenarios
-      description: Numbered Given / When / Then scenarios. These become the spec's acceptance scenarios and your manual test script.
-      placeholder: |
-        1. Given I am logged in and have an item "Milk", When I change its name to "Oat milk" and save, Then the list shows "Oat milk".
-        2. Given ..., When ..., Then ...
-    validations:
-      required: true
-  - type: textarea
-    id: requirements
-    attributes:
-      label: Functional requirements
-      description: Testable "The system MUST ..." statements, numbered FR-001, FR-002, ... Leave out implementation details.
-      placeholder: |
-        - FR-001: The system MUST let a user change any field they could set when adding the item.
-        - FR-002: The system MUST recalculate the expiration status after an edit.
-    validations:
-      required: true
-  - type: textarea
-    id: edge-cases
-    attributes:
-      label: Edge cases
-      placeholder: |
-        - What happens when the item was deleted by another tab?
-        - What happens when a required field is cleared?
-  - type: textarea
-    id: entities
-    attributes:
-      label: Key data
-      description: Which records this story reads or changes (see docs/api-contract.md). Note any contract change it needs.
-      placeholder: food_items (name, opened_date, shelf_life_days). Needs a new PATCH /items/{id} in docs/api-contract.md.
-  - type: textarea
-    id: out-of-scope
-    attributes:
-      label: Out of scope
-      placeholder: Bulk edit. Undo.
-  - type: textarea
-    id: questions
-    attributes:
-      label: Open questions
-      description: Anything the team has not decided yet. Spec Kit marks these as [NEEDS CLARIFICATION]; resolve them with /speckit-clarify.
-  - type: textarea
-    id: dependencies
-    attributes:
-      label: Depends on
-      description: Other issues that must land first, as "#12".
+      label: Notes
+      description: Optional. Rough scenarios, open questions, what's out of scope.
   - type: input
     id: spec
     attributes:
       label: Spec link
-      description: Fill in after running /speckit-specify. Link to specs/NNN-<name>/spec.md on the feature branch.
-  - type: markdown
-    attributes:
-      value: |
-        **After creating:** add task issues as sub-issues of this story (Task template), one per PR.
+      description: Fill in after the spec PR merges.
