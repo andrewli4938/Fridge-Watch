@@ -4,6 +4,9 @@ Every change follows the same path:
 
 **Issue → Branch → Spec → Code → PR → Review → Merge**
 
+New here? [docs/workflow.md](docs/workflow.md) explains how user stories, tasks and specs fit
+together, with a worked example.
+
 The rules behind this are in the [constitution](.specify/memory/constitution.md). Coding
 agents follow the same rules through [AGENTS.md](AGENTS.md).
 
