@@ -1,0 +1,39 @@
+name: Task
+description: One PR-sized piece of work (about 1 to 6 hours). Every PR closes a task.
+title: "US-X.Y-T#: <verb> <thing>"
+labels: ["type: task"]
+projects: ["andrewli4938/1"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One task = one PR. Under a story, create it as a **sub-issue**. Work with no story is titled `Chore: <verb> <thing>`.
+  - type: input
+    id: story
+    attributes:
+      label: Parent story
+      description: Leave empty for a chore.
+      placeholder: "#21 US-2.1"
+  - type: textarea
+    id: covers
+    attributes:
+      label: Spec items
+      description: The spec folder and the tasks.md items this PR does. Leave empty for a chore.
+      placeholder: specs/003-edit-items/, tasks.md T004–T007
+  - type: textarea
+    id: description
+    attributes:
+      label: What to do
+      description: One to three sentences. Chores with no spec add the details here (files, endpoints, status codes).
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Numbered, checkable statements. Backend tasks name the pytest tests.
+      placeholder: |
+        1. PATCH with a new name returns 200 and GET /items shows the new name.
+        2. pytest backend/tests/test_items.py passes.
+    validations:
+      required: true

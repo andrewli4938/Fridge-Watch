@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: How we contribute
+    url: https://github.com/andrewli4938/Fridge-Watch/blob/main/CONTRIBUTING.md
+    about: Read this first. Every PR links an issue, every story gets a spec.

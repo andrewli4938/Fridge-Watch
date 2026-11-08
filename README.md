@@ -23,29 +23,39 @@ instructions for adding shadcn/ui components.
 
 **Course:** CSE115A - Intro to Software Engineering
 
-**Folders:**
-Fridge-Watch/
-├── agent-files/                  # Everything for AI coding agents
-│   ├── .specify/                 # Spec-driven development workspace (Spec Kit)
-│   │   ├── memory/               # Persistent project context agents read each session
-│   │   └── specs/                # Feature specs and plans agents build from
-│   └── roles/                    # Role prompts that define how an agent behaves
-│       ├── planner.md            # Breaks features into small, ordered tasks
-│       ├── reviewer.md           # Reviews code against the team rules and checklist
-│       └── test-writer.md        # Writes pytest tests for endpoints and pure functions
-│
-├── docs/                         # Planning documents
-│   ├── release-plan.txt          # Overall release goals and milestones
-│   └── sprint2-plan.txt          # Sprint 2 tasks, owners, and deadlines
-│
-├── guidelines/                   # Rules everyone follows, human or agent
-│   ├── code-rules/
-│   │   ├── code-style.md         # Naming conventions, type hints, export style
-│   │   └── testing.md            # What must be tested and how
-│   └── team-rules/
-│       ├── constitution.md       # Core team principles: learning, review, contract-first
-│       ├── CONTRACT.md           # API endpoints, request/response shapes, DB schema
-│       └── DEFINITION_OF_DONE.md # Checklist a task must meet before it can be merged
-│
-└── README.md                     # Project overview and setup
+## Contributing
 
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before starting work. In short: every change starts
+from an issue on the Scrum board, user stories get a spec in `specs/` first (GitHub Spec Kit),
+and every pull request links its issue with `Closes #<number>`. Coding agents read
+[AGENTS.md](AGENTS.md).
+
+- **Creating / working on new issues:** [docs/workflow.md](docs/workflow.md) explains user
+  stories, tasks, and how they connect to specs, with a worked example.
+
+## Repository layout
+
+```text
+Fridge-Watch/
+├── AGENTS.md                  # Instructions for every coding agent
+├── CLAUDE.md                  # Imports AGENTS.md for Claude Code
+├── CONTRIBUTING.md            # Issue → branch → spec → PR workflow
+├── .github/
+│   ├── ISSUE_TEMPLATE/        # User story, task, and bug templates
+│   └── pull_request_template.md
+├── .claude/skills/            # Spec Kit commands, read by Claude Code, Cursor and Copilot (generated)
+├── .specify/                  # GitHub Spec Kit
+│   ├── memory/constitution.md # Team constitution: rules for humans and agents
+│   ├── templates/             # Spec, plan, and tasks templates
+│   └── scripts/               # Scripts the Spec Kit commands run
+├── specs/                     # One folder per feature: spec.md, plan.md, tasks.md
+├── docs/
+│   ├── api-contract.md        # Endpoints, JSON shapes, DB schema (source of truth)
+│   ├── code-style.md          # Naming, typing, imports, git conventions
+│   ├── testing.md             # What must be tested and how
+│   ├── definition-of-done.md  # Checklist before merge
+│   ├── workflow.md            # How stories, tasks, and specs fit together
+│   └── planning/              # Release plan and sprint plans
+├── backend/                   # FastAPI app
+└── frontend/                  # React + TypeScript app
+```
