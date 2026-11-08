@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { DeleteButton } from '@/components/DeleteButton'
+import { LogoutButton } from '@/components/LogoutButton'
 import { InventoryList } from '@/pages/InventoryList'
 import { Login } from '@/pages/Login'
 import { fetchItems } from '@/api'
@@ -45,28 +46,36 @@ export function App() {
   }
 
   return (
-    <InventoryList
-      items={items}
-      isLoading={isLoading}
-      error={error}
-      isPreview={isPreview}
-      onRetry={() => {
-        setIsLoading(true)
-        setError(null)
-        setRequestNumber((value) => value + 1)
-      }}
-      renderItemAction={
-        isPreview
-          ? undefined
-          : (item) => (
-              <DeleteButton
-                itemId={item.id}
-                onDeleted={(deletedId) => {
-                  setItems((prev) => prev.filter((current) => current.id !== deletedId))
-                }}
-              />
-            )
-      }
-    />
+    <div>
+      <header className="border-b bg-card/50">
+        <div className="mx-auto flex max-w-3xl items-center justify-between px-5 py-3 sm:px-8">
+          <span className="text-sm font-semibold tracking-tight">FridgeWatch</span>
+          <LogoutButton onLogout={() => setIsLoggedIn(false)} />
+        </div>
+      </header>
+      <InventoryList
+        items={items}
+        isLoading={isLoading}
+        error={error}
+        isPreview={isPreview}
+        onRetry={() => {
+          setIsLoading(true)
+          setError(null)
+          setRequestNumber((value) => value + 1)
+        }}
+        renderItemAction={
+          isPreview
+            ? undefined
+            : (item) => (
+                <DeleteButton
+                  itemId={item.id}
+                  onDeleted={(deletedId) => {
+                    setItems((prev) => prev.filter((current) => current.id !== deletedId))
+                  }}
+                />
+              )
+        }
+      />
+    </div>
   )
 }
