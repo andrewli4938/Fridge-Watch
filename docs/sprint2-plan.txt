@@ -46,21 +46,21 @@ Work split:
 Job 
 Setup 
 
-1  
+1   Rin
 Database and items API (GET/POST 
 /items, DELETE /items/{id}) 
 Empty FastAPI project and the 
 database 
-2 Israel
+2 Andrew
 Login/register API and the expiration 
 status calculation 
 None (works inside #1’s project once 
 it’s pushed, but can use contract to 
 start right away) 
-3 Rin 
+3 Donovan 
 Inventory list page with status labels 
 Empty React + TypeScript project 
-4  
+4  Israel
 Login page and add-item form 
 None (works inside person 3’s project 
 once it’s pushed, but can use 
