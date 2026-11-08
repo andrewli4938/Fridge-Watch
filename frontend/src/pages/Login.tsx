@@ -1,0 +1,81 @@
+import { useState, type FormEvent } from 'react'
+
+import { Button } from '@/components/ui/Button'
+
+interface LoginProps {
+  onSubmit: (email: string, password: string) => Promise<void>
+  error?: string | null
+}
+
+export function Login({ onSubmit, error = null }: LoginProps) {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setSubmitError(null)
+    setIsSubmitting(true)
+
+    try {
+      await onSubmit(email.trim(), password)
+    } catch (cause: unknown) {
+      setSubmitError(cause instanceof Error ? cause.message : 'Could not sign in. Please try again.')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  return (
+    <main className="flex min-h-screen items-center justify-center px-5 py-12">
+      <section className="w-full max-w-md rounded-2xl border bg-card p-7 shadow-sm sm:p-9" aria-labelledby="login-heading">
+        <div className="mb-8">
+          <p className="mb-2 text-sm font-medium text-muted-foreground">FridgeWatch</p>
+          <h1 id="login-heading" className="text-3xl font-semibold tracking-tight">Welcome back</h1>
+          <p className="mt-2 text-sm text-muted-foreground">Sign in to see what’s in your refrigerator.</p>
+        </div>
+
+        <form className="space-y-5" onSubmit={handleSubmit}>
+          <div className="space-y-2">
+            <label htmlFor="email" className="text-sm font-medium">Email</label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              className="h-11 w-full rounded-lg border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              placeholder="you@example.com"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <label htmlFor="password" className="text-sm font-medium">Password</label>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              className="h-11 w-full rounded-lg border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              placeholder="Enter your password"
+            />
+          </div>
+
+          {(submitError || error) && (
+            <p role="alert" className="text-sm text-destructive">{submitError || error}</p>
+          )}
+
+          <Button type="submit" className="h-11 w-full text-sm" disabled={isSubmitting}>
+            {isSubmitting ? 'Signing in…' : 'Sign in'}
+          </Button>
+        </form>
+      </section>
+    </main>
+  )
+}

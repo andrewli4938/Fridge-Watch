@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 
 import { DeleteButton } from '@/components/DeleteButton'
 import { InventoryList } from '@/pages/InventoryList'
+import { Login } from '@/pages/Login'
 import { fetchItems } from '@/api'
 import { previewItems } from '@/data/previewItems'
 import type { FoodItem } from '@/types/foodItem'
@@ -9,13 +10,14 @@ import type { FoodItem } from '@/types/foodItem'
 const isPreview = import.meta.env.DEV && !import.meta.env.VITE_API_URL
 
 export function App() {
+  const [isLoggedIn, setIsLoggedIn] = useState(false)
   const [items, setItems] = useState<FoodItem[]>(isPreview ? previewItems : [])
   const [isLoading, setIsLoading] = useState(!isPreview)
   const [error, setError] = useState<string | null>(null)
   const [requestNumber, setRequestNumber] = useState(0)
 
   useEffect(() => {
-    if (isPreview) return
+    if (!isLoggedIn || isPreview) return
     const controller = new AbortController()
 
     fetchItems({ signal: controller.signal })
@@ -30,7 +32,17 @@ export function App() {
       })
 
     return () => controller.abort()
-  }, [requestNumber])
+  }, [isLoggedIn, requestNumber])
+
+  if (!isLoggedIn) {
+    return (
+      <Login
+        onSubmit={async () => {
+          setIsLoggedIn(true)
+        }}
+      />
+    )
+  }
 
   return (
     <InventoryList
