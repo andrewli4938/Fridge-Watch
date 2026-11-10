@@ -9,7 +9,7 @@ description: "Task list template for feature implementation"
 
 **Prerequisites**: plan.md (required), spec.md (required for user stories), research.md, data-model.md, contracts/
 
-**Tests**: The examples below include test tasks. Tests are OPTIONAL - only include them if explicitly requested in the feature specification.
+**Tests**: REQUIRED in this project. Every graded task's acceptance criteria get committed tests whose names start with the graded task ID (CSE 115A). Put test tasks before the implementation tasks they cover.
 
 **Organization**: Tasks are grouped by user story to enable independent implementation and testing of each story.
 
@@ -18,6 +18,20 @@ description: "Task list template for feature implementation"
 - **[P]**: Can run in parallel (different files, no dependencies)
 - **[Story]**: Which user story this task belongs to (e.g., US1, US2, US3)
 - Include exact file paths in descriptions
+
+## Graded tasks (CSE 115A) — REQUIRED, FridgeWatch customization
+
+<!--
+  Group the T-items below into graded tasks. Each graded task:
+  - has one owner and an ID US-<story>-T-<n> (story numbers in docs/workflow.md; check the board for the next free n),
+  - is 2+ hours, changes behavior a user or another part of the system can observe, and fits in 2-3 days with review,
+  - is never setup alone: fold setup/foundational T-items into the first graded task that needs them.
+  Each row becomes one task file docs/tasks/sprint-N/<ID>.md (draft it with /task-file <ID>) and one PR.
+-->
+
+| Graded task | Title (verb + observable result) | Covers | Area | Est. (h) | Owner |
+|---|---|---|---|---|---|
+| US-[N]-T-[n] | [e.g. Save a new food item with POST /items] | T001–T005, T010–T012 | backend | 3 | [name] |
 
 ## Path Conventions
 

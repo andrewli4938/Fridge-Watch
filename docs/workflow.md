@@ -72,16 +72,41 @@ flowchart LR
 
 To bring `main` into a task branch, use `git merge origin/main`, never `git rebase`.
 
-## Where Spec Kit fits
+## How Spec Kit drives it
 
-Spec Kit is optional and works at the **story** level. For a story with several tasks, a
-`specs/NNN-name/` folder (`/speckit-specify`, `/speckit-plan`, `/speckit-tasks`) helps the team
-agree on the design and split the work. Merge it in its own PR with `Refs #<story>`.
+Spec Kit designs the **story**; each graded task file is a **slice** cut from that design. They are
+two separate files that link to each other, merged in separate PRs.
 
-Then each graded slice still needs its own task file under `docs/tasks/`, written before its
-code. `tasks.md` items are usually too small to be graded tasks on their own (under 2 hours, or
-not observable), so group several of them into one task. To have an agent implement a slice,
-pass the IDs: `/speckit-implement T010–T014 only`.
+| | Story spec | Task file |
+|---|---|---|
+| Where | `specs/NNN-name/` | `docs/tasks/sprint-N/<ID>.md` |
+| How many | One per story | One per graded slice |
+| Owner | The story's team | One person |
+| Graded | No | Yes |
+| Holds | Scenarios, data model, contract, every small step (`tasks.md`) | One slice's specs and pass/fail criteria |
+| Merged | First, its own PR with `Refs #<story>` | As the first commit of its task PR |
+
+```mermaid
+flowchart LR
+    S[Story issue] -- /speckit-specify, /speckit-plan --> D[spec.md, plan.md<br/>shared design]
+    D -- /speckit-tasks --> T[tasks.md<br/>+ Graded tasks table]
+    T -- /task-file ID --> F[docs/tasks/sprint-N/ID.md<br/>one per slice]
+    F -- /speckit-implement T-items only --> C[code + tests<br/>on task/ID]
+```
+
+1. **Specify and plan the story** (`/speckit-specify` with the story issue, `/speckit-plan`).
+2. **`/speckit-tasks`** writes `tasks.md`. Our template makes it end with a **Graded tasks** table
+   that groups the small T-items into 2+ hour slices, each with an ID, a title, the T-items it
+   covers and an owner. Setup items go into the first slice that needs them. Merge the spec PR.
+3. **Each owner runs `/task-file <ID>`** to draft their task file from the spec in the course
+   format, then commits it alone and tags `-base` (steps 2–4 above).
+4. **`/speckit-implement T010–T014 only`** builds that slice. Always pass the T-items, or it does
+   the whole list.
+
+A one-off task or bug with no shared design can skip Spec Kit and start straight from the task file.
+
+`specify integration upgrade` overwrites `.specify/templates/tasks-template.md`. After an
+upgrade, put back its **Graded tasks** section from git.
 
 ## Rules of thumb
 

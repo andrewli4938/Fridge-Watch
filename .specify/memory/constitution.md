@@ -54,7 +54,7 @@ The API contract is the team's shared language between frontend and backend.
 The Scrum board is the single view of what the team is doing, and a spec is written before code.
 - **Issue First**: Every piece of work MUST have a GitHub issue on the Scrum board, created from one of the issue templates, before a branch is made.
 - **Every PR Links an Issue**: Every pull request MUST include `Closes #<issue>` (or `Refs #<issue>` for partial work). PRs without a linked issue are not reviewed.
-- **Spec Before Code**: Every graded task MUST have its task file `docs/tasks/sprint-N/<task ID>.md` committed alone as the first commit on `task/<task ID>`, tagged `<task ID>-base`, before any implementation. A story MAY also get a story-level spec in `specs/NNN-feature-name/` with Spec Kit.
+- **Spec Before Code**: Every graded task MUST have its task file `docs/tasks/sprint-N/<task ID>.md` committed alone as the first commit on `task/<task ID>`, tagged `<task ID>-base`, before any implementation. Stories with shared design SHOULD get a story-level spec in `specs/NNN-feature-name/` with Spec Kit, whose `tasks.md` groups its items into graded tasks of 2+ hours each.
 - **Specs Describe What, Plans Describe How**: `spec.md` holds user scenarios and requirements with no implementation detail; `plan.md` and `tasks.md` hold the technical approach. The plan MUST pass the Constitution Check.
 
 ## Quality Standards
