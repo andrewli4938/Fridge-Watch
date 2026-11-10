@@ -1,39 +1,77 @@
 name: Task
-description: One PR-sized piece of work (about 1 to 6 hours). Every PR closes a task.
-title: "US-X.Y-T#: <verb> <thing>"
+description: One graded task (2 hours or more, one owner). The Scrum board card for docs/tasks/sprint-N/<task ID>.md.
+title: "US-N-T-M: <verb + specific result>"
 labels: ["type: task"]
 projects: ["andrewli4938/1"]
 body:
   - type: markdown
     attributes:
       value: |
-        One task = one PR. Under a story, create it as a **sub-issue**. Work with no story is titled `Chore: <verb> <thing>`.
+        This issue is the **Scrum board card**. The graded copy is the task file `docs/tasks/sprint-N/<task ID>.md`,
+        written from [docs/task-template.md](https://github.com/andrewli4938/Fridge-Watch/blob/main/docs/task-template.md)
+        and committed **alone, first** on branch `task/<task ID>`. Steps: [docs/workflow.md](https://github.com/andrewli4938/Fridge-Watch/blob/main/docs/workflow.md).
+
+        - The task ID is used once, ever. Check the board before you pick one: creating this issue claims it.
+        - 2 hours or more, changes behavior someone can observe, finishable in 2 to 3 days including review.
+        - You are the only assignee. Add this as a sub-issue of its story.
   - type: input
-    id: story
+    id: task-id
     attributes:
-      label: Parent story
-      description: Leave empty for a chore.
-      placeholder: "#21 US-2.1"
-  - type: textarea
-    id: covers
+      label: Task ID
+      description: US-<story number>-T-<next free number>. Story numbers are listed in docs/workflow.md.
+      placeholder: US-1-T-3
+    validations:
+      required: true
+  - type: dropdown
+    id: sprint
     attributes:
-      label: Spec items
-      description: The spec folder and the tasks.md items this PR does. Leave empty for a chore.
-      placeholder: specs/003-edit-items/, tasks.md T004–T007
+      label: Sprint
+      options: ["Sprint 3", "Sprint 4"]
+    validations:
+      required: true
+  - type: input
+    id: estimate
+    attributes:
+      label: Estimate (hours)
+      description: 2 or more.
+      placeholder: "3"
+    validations:
+      required: true
   - type: textarea
     id: description
     attributes:
-      label: What to do
-      description: One to three sentences. Chores with no spec add the details here (files, endpoints, status codes).
+      label: Description
+      description: What this slice does, which story it serves, and what is out of scope.
+      placeholder: Serves US-1 (Register, log in, and log out). Covers creating an account only. Login and tokens (US-1-T-4) are out of scope.
+    validations:
+      required: true
+  - type: textarea
+    id: specs
+    attributes:
+      label: Specs
+      description: Observable behavior. Inputs, outputs, states and edge cases. Name every endpoint, function, file or UI element the tests touch.
+      placeholder: |
+        - `POST /auth/register` with a new email and an 8+ character password returns 201 and `{"id", "email"}`.
+        - The same email in any letter case returns 409 and `{"detail": "An account with this email already exists"}`.
+    validations:
+      required: true
+  - type: textarea
+    id: requirements
+    attributes:
+      label: Requirements
+      description: Constraints. Data rules, auth, code that must stay intact, libraries to use or avoid.
+      placeholder: |
+        - Store only a salted hash, never the password.
+        - Match docs/api-contract.md. No new runtime dependencies without team OK.
     validations:
       required: true
   - type: textarea
     id: acceptance
     attributes:
       label: Acceptance criteria
-      description: Numbered, checkable statements. Backend tasks name the pytest tests.
+      description: Numbered, pass/fail. Each one gets at least one committed test whose name starts with the task ID.
       placeholder: |
-        1. PATCH with a new name returns 200 and GET /items shows the new name.
-        2. pytest backend/tests/test_items.py passes.
+        1. Registering a new email returns 201 and the response contains no password or hash.
+        2. Registering an existing email in any letter case returns 409.
     validations:
       required: true

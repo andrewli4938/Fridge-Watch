@@ -71,9 +71,11 @@ cd backend
 pytest tests/ -v
 ```
 
-## Frontend Testing (Manual — Acceptable for Sprint 1)
+## Frontend Testing
 
-### Manual Testing Checklist
+From Sprint 3, every acceptance criterion of a graded task needs a committed, automated test, frontend included (CSE 115A Sprint Task Specifications). Name each test starting with the task ID. Until the team adds a frontend test runner, the manual checklist below is in addition to, not instead of, automated tests.
+
+### Manual Testing Checklist (in addition)
 
 Before marking a frontend task as done, verify:
 
@@ -91,6 +93,6 @@ Before marking a frontend task as done, verify:
 3. Verify the request URL, method, and body match [api-contract.md](api-contract.md)
 4. Verify the response matches expected shape
 
-### Future Sprints
+### Frontend test runner
 
-Automated frontend testing (e.g., React Testing Library) may be introduced in later sprints if time permits. For Sprint 1, manual verification is the bar.
+The frontend has no test runner yet. Adding Vitest + React Testing Library is a new dev dependency, so it needs team agreement; whoever owns the first frontend task this sprint sets it up in that task.

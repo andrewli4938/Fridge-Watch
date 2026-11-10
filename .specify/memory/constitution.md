@@ -1,5 +1,8 @@
 <!--
 Sync Impact Report
+- Version: 1.1.0 -> 1.2.0 (MINOR): aligned with the CSE 115A Sprint Task Specifications.
+  Graded tasks need a task file committed first, task/<id> branches, -base/-done tags, and an
+  automated test per acceptance criterion (frontend included).
 - Version: 1.0.0 -> 1.1.0 (MINOR: new principle and workflow rules added; nothing removed)
 - Merged the two drifted copies (guidelines/team-rules/constitution.md and
   agent-files/.specify/memory/constitution.md) into this single file.
@@ -30,7 +33,8 @@ Five people contributing to one codebase demands shared conventions. All code �
 Code is not done until it is tested. The testing bar is practical, not academic (details in `docs/testing.md`).
 - **Backend API Endpoints**: Every API endpoint (GET, POST, DELETE, PUT/PATCH) MUST have at least one automated test using pytest that verifies the happy path. Edge case tests are encouraged.
 - **Backend Business Logic**: Pure functions (e.g., expiration date calculation, status determination) MUST have automated unit tests covering at least the happy path and one edge case.
-- **Frontend Pages/Components**: Manual testing is acceptable. Before marking a frontend task as done, the developer MUST verify the component renders correctly, handles user input, and communicates with the backend API.
+- **Graded Tasks**: Every acceptance criterion in a task file MUST have at least one committed automated test whose name starts with the task ID, frontend and backend alike (CSE 115A Sprint Task Specifications).
+- **Frontend Pages/Components**: In addition, the developer MUST manually verify the component renders correctly, handles user input, and communicates with the backend API.
 - **Integration**: Before merging, verify that your piece works with the pieces it depends on (e.g., frontend page calls the correct API endpoint and handles the response).
 
 ### IV. Review Before Merge
@@ -50,7 +54,7 @@ The API contract is the team's shared language between frontend and backend.
 The Scrum board is the single view of what the team is doing, and a spec is written before code.
 - **Issue First**: Every piece of work MUST have a GitHub issue on the Scrum board, created from one of the issue templates, before a branch is made.
 - **Every PR Links an Issue**: Every pull request MUST include `Closes #<issue>` (or `Refs #<issue>` for partial work). PRs without a linked issue are not reviewed.
-- **Spec Before Code**: Every user story MUST have a spec in `specs/NNN-feature-name/` created with Spec Kit (`/speckit-specify`, then `/speckit-plan` and `/speckit-tasks`) and committed on the story's branch before implementation starts. Small tasks and bug fixes MAY skip the spec when their issue already states the acceptance criteria.
+- **Spec Before Code**: Every graded task MUST have its task file `docs/tasks/sprint-N/<task ID>.md` committed alone as the first commit on `task/<task ID>`, tagged `<task ID>-base`, before any implementation. A story MAY also get a story-level spec in `specs/NNN-feature-name/` with Spec Kit.
 - **Specs Describe What, Plans Describe How**: `spec.md` holds user scenarios and requirements with no implementation detail; `plan.md` and `tasks.md` hold the technical approach. The plan MUST pass the Constitution Check.
 
 ## Quality Standards
@@ -63,7 +67,7 @@ The Scrum board is the single view of what the team is doing, and a spec is writ
 ## Development Workflow
 
 1. **Issue → Branch → Spec → Code → PR → Review → Merge**: No shortcuts. Every piece of work follows this path (see `CONTRIBUTING.md`).
-2. **Branch per Issue**: Create a branch from main named `<type>/<issue-number>-<short-description>` (e.g., `feat/23-login-api`, `fix/31-null-expiration-status`).
+2. **Branch per Issue**: Graded tasks use `task/<task ID>` (e.g., `task/US-1-T-3`) and are merged with a merge commit tagged `<task ID>-done`. Other work uses `<type>/<issue-number>-<short-description>` (e.g., `fix/31-null-expiration-status`). Never rebase, amend or force-push a task branch.
 3. **Communicate Blockers Early**: If you're stuck for more than 30 minutes, post in the group chat. Don't wait until standup.
 4. **Bootstrapping Too**: Setup work such as creating folders also gets an issue, a branch, and a pull request. Never work on main directly.
 
@@ -73,4 +77,4 @@ This Constitution is the shared standard for all code contributions to FridgeWat
 All pull requests and code changes MUST comply with its principles.
 Amendments require team discussion and agreement, are made by pull request to this file, and bump the version below (MAJOR: a principle removed or redefined; MINOR: a principle or rule added; PATCH: wording only).
 
-**Version**: 1.1.0 | **Ratified**: 2026-10-26 | **Last Amended**: 2026-11-06
+**Version**: 1.2.0 | **Ratified**: 2026-10-26 | **Last Amended**: 2026-11-10
