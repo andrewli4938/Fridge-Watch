@@ -2,10 +2,11 @@
 
 Every change follows the same path:
 
-**Issue → Branch → Spec → Code → PR → Review → Merge**
+**Issue → Task file (first commit, tagged) → Code + tests → PR → Review → Merge (tagged)**
 
-New here? [docs/workflow.md](docs/workflow.md) explains how user stories, tasks and specs fit
-together, with a worked example.
+This follows the CSE 115A Sprint Task Specifications: each of us owns two graded tasks per
+sprint. [docs/workflow.md](docs/workflow.md) has the story numbers, the ID rules, and the steps
+in order.
 
 The rules behind this are in the [constitution](.specify/memory/constitution.md). Coding
 agents follow the same rules through [AGENTS.md](AGENTS.md).
@@ -16,17 +17,29 @@ agents follow the same rules through [AGENTS.md](AGENTS.md).
   or create one with **New issue** and pick a template: user story, task, or bug.
 - No issue, no branch. If you are about to do work that has no issue (setup, refactors,
   docs), create a task issue titled `Chore: ...` for it first.
-- Assign yourself and move the card to **In Progress**.
-- IDs come from the release plan: stories are `US-1.1`, tasks under them are `US-1.1-T1`.
-  See [docs/workflow.md](docs/workflow.md).
+- A task ID is `US-<story>-T-<n>` and is used once, ever (story numbers are in
+  [docs/workflow.md](docs/workflow.md)). Creating the Task issue claims the ID.
+- You are the only assignee on your task. Move the card to **In Progress**.
 
 ## 2. Create a branch
 
+Graded tasks use `task/<task ID>` and start with the task file alone:
+
 ```bash
-git checkout main
-git pull
-git checkout -b <type>/<issue-number>-<short-description>
+git switch main && git pull
+git switch -c task/US-1-T-3
+cp docs/task-template.md docs/tasks/sprint-3/US-1-T-3.md   # then fill it in
+git status                                                  # only the task file staged
+git add docs/tasks/sprint-3/US-1-T-3.md
+git commit -m "US-1-T-3: task spec"
+git tag US-1-T-3-base
+git push origin task/US-1-T-3 US-1-T-3-base
 ```
+
+Never rebase, amend or force-push a task branch. To pick up `main`, run
+`git fetch origin && git merge origin/main`.
+
+Everything else (specs, chores, bugs) uses `<type>/<issue-number>-<short-description>`:
 
 | Type | Use for | Example |
 |---|---|---|
@@ -62,14 +75,16 @@ specify integration upgrade     # refresh the generated commands and templates
 
 - Merge the spec PR with `Refs #<story>` (not `Closes`) before any code, and put its link in
   the story's **Spec link** field, so reviewers can check the code against it.
-- Then group the `tasks.md` items into 2 to 5 task sub-issues, and tell `/speckit-implement`
-  which IDs to do, e.g. `/speckit-implement T001–T006 only`.
+- `tasks.md` is a checklist for `/speckit-implement`, not a list of issues. In sprint planning the
+  team splits the story into graded tasks (2+ hours, one owner). Each owner creates the Task issue,
+  runs `/task-file <ID>` to draft `docs/tasks/sprint-N/<ID>.md`, commits it alone (section 2),
+  then runs `/speckit-implement <T-items> only`.
 - Once merged, `spec.md` is the source of truth. Change requirements there, not in the story issue.
 - `spec.md` says what and why, never how. Technical choices go in `plan.md`.
 - Anything in `contracts/` must agree with `docs/api-contract.md`. If it doesn't, change the
   shared contract in its own PR first.
 - `.specify/feature.json` tracks your active feature. It's local and gitignored.
-- Tasks and bugs whose issue already lists clear acceptance criteria can skip the spec.
+- One-off tasks and bugs with no shared design can skip Spec Kit and start from the task file.
 
 If your tool doesn't have Spec Kit commands, copy `.specify/templates/spec-template.md` into a
 new `specs/NNN-name/spec.md` and fill it in by hand.
@@ -83,7 +98,8 @@ new `specs/NNN-name/spec.md` and fill it in by hand.
 
 ## 5. Open a pull request
 
-- Open the PR against `main`. The template asks for the issue link and the Definition of Done.
+- Open the PR against `main` from your own account. A task PR is titled `<task ID>: <title>`
+  and, inside `docs/tasks/`, changes only its own task file.
 - The description MUST include `Closes #<issue-number>`. That links the PR to the issue and
   closes the issue on merge. Use `Refs #<issue-number>` for partial work.
 - Keep PRs small: one issue per PR.
@@ -94,4 +110,15 @@ new `specs/NNN-name/spec.md` and fill it in by hand.
 - At least one teammate approves before merging.
 - Reviewers check the [Definition of Done](docs/definition-of-done.md), confirm the PR links an
   issue, and confirm the code matches the spec when there is one.
-- After merging, delete the branch. The issue closes automatically.
+- Merge with **Create a merge commit**, never squash or rebase, so the `-done` tag lands on a
+  merge commit. Before merging a task, `git log --oneline --reverse origin/main..` must show the
+  task spec commit first.
+- After merging a task, tag the merge commit and push it, then add the PR in the
+  [Repo Metrics app](https://cse115a-repo-metrics-production.up.railway.app/cse115a):
+
+  ```bash
+  git fetch origin
+  git tag US-1-T-3-done <merge commit sha>
+  git push origin US-1-T-3-done
+  ```
+- Delete the branch afterwards. The issue closes automatically.

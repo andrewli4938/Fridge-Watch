@@ -1,13 +1,13 @@
 name: User story
-description: A feature from the release plan. Becomes one Spec Kit spec.
-title: "US-X.Y: <short story name>"
+description: A story from the release plan, the parent of its graded tasks.
+title: "US-N: <story name from the release plan>"
 labels: ["type: story"]
 projects: ["andrewli4938/1"]
 body:
   - type: markdown
     attributes:
       value: |
-        Keep this short. Paste it into `/speckit-specify`, which writes the full spec in `specs/NNN-<name>/spec.md`.
+        Use the story number from docs/workflow.md (release plan 1.1 = US-1, 2.1 = US-4, ...). Keep this short. Optionally paste it into `/speckit-specify`, which writes the full spec in `specs/NNN-<name>/spec.md`.
         Once the spec merges, the spec is the source of truth, not this issue.
   - type: dropdown
     id: sprint

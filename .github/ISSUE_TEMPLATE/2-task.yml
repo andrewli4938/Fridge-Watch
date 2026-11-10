@@ -1,39 +1,52 @@
 name: Task
-description: One PR-sized piece of work (about 1 to 6 hours). Every PR closes a task.
-title: "US-X.Y-T#: <verb> <thing>"
+description: Scrum board card for one graded task. The task itself lives in docs/tasks/sprint-N/<task ID>.md.
+title: "US-N-T-M: <verb + specific result>"
 labels: ["type: task"]
 projects: ["andrewli4938/1"]
 body:
   - type: markdown
     attributes:
       value: |
-        One task = one PR. Under a story, create it as a **sub-issue**. Work with no story is titled `Chore: <verb> <thing>`.
+        This issue is only the **board card**. The description, specs, requirements and acceptance criteria go in the
+        **task file** `docs/tasks/sprint-N/<task ID>.md` (copy [docs/task-template.md](https://github.com/andrewli4938/Fridge-Watch/blob/main/docs/task-template.md)),
+        committed alone as the first commit on `task/<task ID>`. Don't copy them here. Steps: [docs/workflow.md](https://github.com/andrewli4938/Fridge-Watch/blob/main/docs/workflow.md).
+
+        Use the same title as the task file. Creating this issue claims the task ID, so check the board first.
+        Assign only yourself, and add this as a sub-issue of its story.
   - type: input
-    id: story
+    id: task-id
     attributes:
-      label: Parent story
-      description: Leave empty for a chore.
-      placeholder: "#21 US-2.1"
-  - type: textarea
-    id: covers
-    attributes:
-      label: Spec items
-      description: The spec folder and the tasks.md items this PR does. Leave empty for a chore.
-      placeholder: specs/003-edit-items/, tasks.md T004–T007
-  - type: textarea
-    id: description
-    attributes:
-      label: What to do
-      description: One to three sentences. Chores with no spec add the details here (files, endpoints, status codes).
+      label: Task ID
+      description: US-<story number>-T-<next free number>. Story numbers are in docs/workflow.md.
+      placeholder: US-1-T-3
     validations:
       required: true
-  - type: textarea
-    id: acceptance
+  - type: dropdown
+    id: sprint
     attributes:
-      label: Acceptance criteria
-      description: Numbered, checkable statements. Backend tasks name the pytest tests.
-      placeholder: |
-        1. PATCH with a new name returns 200 and GET /items shows the new name.
-        2. pytest backend/tests/test_items.py passes.
+      label: Sprint
+      options: ["Sprint 3", "Sprint 4"]
     validations:
       required: true
+  - type: input
+    id: estimate
+    attributes:
+      label: Estimate (hours)
+      description: 2 or more.
+      placeholder: "3"
+    validations:
+      required: true
+  - type: input
+    id: summary
+    attributes:
+      label: Summary
+      description: One line on what this slice does, so the board is readable without opening the file.
+      placeholder: Registration rejects an email that already has an account.
+    validations:
+      required: true
+  - type: input
+    id: task-file
+    attributes:
+      label: Task file
+      description: Link to the task file on your task branch. Fill in after you push the spec commit and the -base tag.
+      placeholder: https://github.com/andrewli4938/Fridge-Watch/blob/task/US-1-T-3/docs/tasks/sprint-3/US-1-T-3.md
