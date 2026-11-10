@@ -1,6 +1,6 @@
 ---
 name: task-file
-description: Draft a CSE 115A graded task file docs/tasks/sprint-N/<task ID>.md from a Spec Kit spec's Graded tasks table, or from a short description. Use when someone says /task-file US-N-T-M or asks for a task file.
+description: Draft a CSE 115A graded task file docs/tasks/sprint-N/<task ID>.md for a slice the team already agreed on, using the story's Spec Kit spec when there is one. Use when someone says /task-file US-N-T-M or asks for a task file.
 ---
 
 # Draft a graded task file
@@ -9,11 +9,11 @@ The course grades each task from `docs/tasks/sprint-<N>/<task ID>.md`. Its front
 
 ## Input
 
-A task ID such as `US-2-T-3`, optionally a sprint number. If the user gave no ID, ask for one and remind them to claim it by creating the Task issue on the board first.
+A task ID such as `US-2-T-3`, the slice's title or a sentence on what it covers, and optionally the sprint. The slice is decided by the team in sprint planning: never invent one, and never pick owners or split stories yourself. If the user gave no ID, ask for one and remind them to claim it by creating the Task issue on the board first.
 
 ## Steps
 
-1. **Find the source.** Look for the ID in the `## Graded tasks` table of `specs/*/tasks.md`. If found, read that feature's `spec.md`, `plan.md`, `contracts/`, and the T-items listed in the row's **Covers** column. If not found, use what the user describes, and ask for anything the five fields need that you can't infer.
+1. **Find the source.** Find the story's spec folder in `specs/` (ask if unclear) and read `spec.md`, `plan.md` and `contracts/` for the parts this slice covers. In its `tasks.md`, identify the steps that belong to this slice and confirm the list with the user. With no spec, use what the user describes, and ask for anything the five fields need that you can't infer.
 2. **Check the ID is free.** Run `git fetch --tags origin` and `ls docs/tasks/*/`. If `<ID>-base` exists or a file with this ID exists, stop and say so: IDs are used once, ever.
 3. **Write the file** at `docs/tasks/sprint-<N>/<ID>.md` using `docs/task-template.md` (without its leading comment):
    - Front matter: `id`, `story` (`US-<N>`), `sprint` (matches the folder), `assignee` (ask if unknown), `estimate_hours` (2 or more).

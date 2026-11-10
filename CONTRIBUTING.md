@@ -75,10 +75,10 @@ specify integration upgrade     # refresh the generated commands and templates
 
 - Merge the spec PR with `Refs #<story>` (not `Closes`) before any code, and put its link in
   the story's **Spec link** field, so reviewers can check the code against it.
-- `tasks.md` ends with a **Graded tasks** table that groups its items into 2+ hour slices with an
-  ID and owner. Each owner creates the Task issue, runs `/task-file <ID>` to draft
-  `docs/tasks/sprint-N/<ID>.md`, commits it alone (section 2), then runs
-  `/speckit-implement <T-items> only`.
+- `tasks.md` is a checklist for `/speckit-implement`, not a list of issues. In sprint planning the
+  team splits the story into graded tasks (2+ hours, one owner). Each owner creates the Task issue,
+  runs `/task-file <ID>` to draft `docs/tasks/sprint-N/<ID>.md`, commits it alone (section 2),
+  then runs `/speckit-implement <T-items> only`.
 - Once merged, `spec.md` is the source of truth. Change requirements there, not in the story issue.
 - `spec.md` says what and why, never how. Technical choices go in `plan.md`.
 - Anything in `contracts/` must agree with `docs/api-contract.md`. If it doesn't, change the
