@@ -75,14 +75,16 @@ specify integration upgrade     # refresh the generated commands and templates
 
 - Merge the spec PR with `Refs #<story>` (not `Closes`) before any code, and put its link in
   the story's **Spec link** field, so reviewers can check the code against it.
-- Then group the `tasks.md` items into 2 to 5 task sub-issues, and tell `/speckit-implement`
-  which IDs to do, e.g. `/speckit-implement T001–T006 only`.
+- `tasks.md` ends with a **Graded tasks** table that groups its items into 2+ hour slices with an
+  ID and owner. Each owner creates the Task issue, runs `/task-file <ID>` to draft
+  `docs/tasks/sprint-N/<ID>.md`, commits it alone (section 2), then runs
+  `/speckit-implement <T-items> only`.
 - Once merged, `spec.md` is the source of truth. Change requirements there, not in the story issue.
 - `spec.md` says what and why, never how. Technical choices go in `plan.md`.
 - Anything in `contracts/` must agree with `docs/api-contract.md`. If it doesn't, change the
   shared contract in its own PR first.
 - `.specify/feature.json` tracks your active feature. It's local and gitignored.
-- Tasks and bugs whose issue already lists clear acceptance criteria can skip the spec.
+- One-off tasks and bugs with no shared design can skip Spec Kit and start from the task file.
 
 If your tool doesn't have Spec Kit commands, copy `.specify/templates/spec-template.md` into a
 new `specs/NNN-name/spec.md` and fill it in by hand.
