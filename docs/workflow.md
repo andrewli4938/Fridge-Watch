@@ -34,7 +34,7 @@ create the Task issue for it on the board.
 | Form | What it is | Title | Closed by |
 |---|---|---|---|
 | User story | One release-plan story. Parent of its tasks. | `US-4: Edit and remove inventory items` | Hand, once its tasks are done and its scenarios pass in the app |
-| Task | One graded task: 2 hours or more, one owner, observable behavior. A sub-issue of its story. | `US-4-T-1: Save edits to an item with PATCH /items/{id}` | Its PR's `Closes #N` |
+| Task | The board card for one graded task (2 hours or more, one owner, observable behavior). A thin pointer: ID, sprint, estimate, one-line summary, link to the task file. A sub-issue of its story. | `US-4-T-1: Save edits to an item with PATCH /items/{id}` | Its PR's `Closes #N` |
 | Bug | Something broken. | `Bug: delete shows success on 404` | Its PR's `Closes #N` |
 
 Setup work that a user can't observe (database wiring, a test harness) isn't a graded task. Fold
@@ -50,13 +50,15 @@ flowchart LR
     M -- tag ID-done --> R[Add PR in<br/>Repo Metrics]
 ```
 
-1. **Create the Task issue** and fill in the five fields. It's the Scrum card.
+1. **Create the Task issue** with the ID, sprint, estimate and a one-line summary. It's the Scrum
+   card and claims the ID. The real content goes only in the task file, never copied into the issue.
 2. **Write the task file.** Copy [task-template.md](task-template.md) to
    `docs/tasks/sprint-<N>/<ID>.md`. Keep the front matter and headings exactly as they are.
 3. **Branch and commit the file alone.** `git switch -c task/<ID>` from an up-to-date `main`,
    then `git add` only that file and commit `"<ID>: task spec"`. Run `git status` first.
 4. **Tag and push before any code.** `git tag <ID>-base`, then
    `git push origin task/<ID> <ID>-base`. Never rebase, amend or force-push this branch.
+   Paste the task file's link into the issue's **Task file** field.
 5. **Implement.** Code and tests on the same branch. Every acceptance criterion gets at least one
    test whose name starts with the ID, e.g. `test_US_1_T_3_rejects_duplicate_email` or
    `it('US-1-T-3 shows the error', ...)`. Backend tests go in `backend/tests/`, frontend tests

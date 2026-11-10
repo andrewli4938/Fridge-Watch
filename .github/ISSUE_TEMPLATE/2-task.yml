@@ -1,5 +1,5 @@
 name: Task
-description: One graded task (2 hours or more, one owner). The Scrum board card for docs/tasks/sprint-N/<task ID>.md.
+description: Scrum board card for one graded task. The task itself lives in docs/tasks/sprint-N/<task ID>.md.
 title: "US-N-T-M: <verb + specific result>"
 labels: ["type: task"]
 projects: ["andrewli4938/1"]
@@ -7,18 +7,17 @@ body:
   - type: markdown
     attributes:
       value: |
-        This issue is the **Scrum board card**. The graded copy is the task file `docs/tasks/sprint-N/<task ID>.md`,
-        written from [docs/task-template.md](https://github.com/andrewli4938/Fridge-Watch/blob/main/docs/task-template.md)
-        and committed **alone, first** on branch `task/<task ID>`. Steps: [docs/workflow.md](https://github.com/andrewli4938/Fridge-Watch/blob/main/docs/workflow.md).
+        This issue is only the **board card**. The description, specs, requirements and acceptance criteria go in the
+        **task file** `docs/tasks/sprint-N/<task ID>.md` (copy [docs/task-template.md](https://github.com/andrewli4938/Fridge-Watch/blob/main/docs/task-template.md)),
+        committed alone as the first commit on `task/<task ID>`. Don't copy them here. Steps: [docs/workflow.md](https://github.com/andrewli4938/Fridge-Watch/blob/main/docs/workflow.md).
 
-        - The task ID is used once, ever. Check the board before you pick one: creating this issue claims it.
-        - 2 hours or more, changes behavior someone can observe, finishable in 2 to 3 days including review.
-        - You are the only assignee. Add this as a sub-issue of its story.
+        Use the same title as the task file. Creating this issue claims the task ID, so check the board first.
+        Assign only yourself, and add this as a sub-issue of its story.
   - type: input
     id: task-id
     attributes:
       label: Task ID
-      description: US-<story number>-T-<next free number>. Story numbers are listed in docs/workflow.md.
+      description: US-<story number>-T-<next free number>. Story numbers are in docs/workflow.md.
       placeholder: US-1-T-3
     validations:
       required: true
@@ -37,41 +36,17 @@ body:
       placeholder: "3"
     validations:
       required: true
-  - type: textarea
-    id: description
+  - type: input
+    id: summary
     attributes:
-      label: Description
-      description: What this slice does, which story it serves, and what is out of scope.
-      placeholder: Serves US-1 (Register, log in, and log out). Covers creating an account only. Login and tokens (US-1-T-4) are out of scope.
+      label: Summary
+      description: One line on what this slice does, so the board is readable without opening the file.
+      placeholder: Registration rejects an email that already has an account.
     validations:
       required: true
-  - type: textarea
-    id: specs
+  - type: input
+    id: task-file
     attributes:
-      label: Specs
-      description: Observable behavior. Inputs, outputs, states and edge cases. Name every endpoint, function, file or UI element the tests touch.
-      placeholder: |
-        - `POST /auth/register` with a new email and an 8+ character password returns 201 and `{"id", "email"}`.
-        - The same email in any letter case returns 409 and `{"detail": "An account with this email already exists"}`.
-    validations:
-      required: true
-  - type: textarea
-    id: requirements
-    attributes:
-      label: Requirements
-      description: Constraints. Data rules, auth, code that must stay intact, libraries to use or avoid.
-      placeholder: |
-        - Store only a salted hash, never the password.
-        - Match docs/api-contract.md. No new runtime dependencies without team OK.
-    validations:
-      required: true
-  - type: textarea
-    id: acceptance
-    attributes:
-      label: Acceptance criteria
-      description: Numbered, pass/fail. Each one gets at least one committed test whose name starts with the task ID.
-      placeholder: |
-        1. Registering a new email returns 201 and the response contains no password or hash.
-        2. Registering an existing email in any letter case returns 409.
-    validations:
-      required: true
+      label: Task file
+      description: Link to the task file on your task branch. Fill in after you push the spec commit and the -base tag.
+      placeholder: https://github.com/andrewli4938/Fridge-Watch/blob/task/US-1-T-3/docs/tasks/sprint-3/US-1-T-3.md
