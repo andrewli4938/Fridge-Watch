@@ -2,10 +2,33 @@ import type { ReactNode } from 'react'
 import { useState } from 'react'
 
 import { AddFoodDialog } from '@/components/AddFoodDialog'
-import { InventoryRow } from '@/components/InventoryRow'
+import { CategorySection } from '@/components/CategorySection'
 import { InventoryWarnings } from '@/components/InventoryWarnings'
 import { Button } from '@/components/ui/Button'
 import type { FoodItem, NewFoodItem } from '@/types/foodItem'
+
+function partitionItemsByCategory(items: FoodItem[]): {
+  fridge: FoodItem[]
+  freezer: FoodItem[]
+  unknown: FoodItem[]
+} {
+  const fridge: FoodItem[] = []
+  const freezer: FoodItem[] = []
+  const unknown: FoodItem[] = []
+
+  for (const item of items) {
+    const category = item.category?.toLowerCase()
+    if (category === 'fridge') {
+      fridge.push(item)
+    } else if (category === 'freezer') {
+      freezer.push(item)
+    } else {
+      unknown.push(item)
+    }
+  }
+
+  return { fridge, freezer, unknown }
+}
 
 interface InventoryListProps {
   items: FoodItem[]
@@ -23,6 +46,8 @@ export function InventoryList({
   onRetry, onAddFood, banner, renderItemAction,
 }: InventoryListProps) {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
+
+  const { fridge, freezer, unknown } = partitionItemsByCategory(items)
 
   return (
     <main className="mx-auto w-full max-w-3xl px-5 py-10 sm:px-8 sm:py-16">
@@ -43,34 +68,37 @@ export function InventoryList({
           )}
         </div>
 
-        <div className="overflow-hidden rounded-xl border bg-card">
-          {isLoading ? (
+        {isLoading ? (
+          <div className="overflow-hidden rounded-xl border bg-card">
             <p role="status" className="px-6 py-16 text-center text-sm text-muted-foreground">Loading your food…</p>
-          ) : error ? (
-            <div className="space-y-4 px-6 py-12 text-center">
-              <p role="alert" className="text-sm">{error}</p>
-              {onRetry && <Button variant="outline" onClick={onRetry}>Try again</Button>}
-            </div>
-          ) : items.length === 0 ? (
-            <p className="px-6 py-16 text-center text-sm text-muted-foreground">No food in your refrigerator yet.</p>
-          ) : (
-            <table className="w-full table-fixed text-left">
-              <caption className="sr-only">Refrigerator inventory with expiration dates and status labels</caption>
-              <thead className="border-b bg-muted/40 text-xs text-muted-foreground sm:text-sm">
-                <tr>
-                  <th scope="col" className="w-[54%] px-4 py-4 font-medium sm:px-6">Food</th>
-                  <th scope="col" className="px-4 py-4 text-right font-medium sm:px-6">Expiration date</th>
-                  {renderItemAction && <th scope="col" className="w-14"><span className="sr-only">Actions</span></th>}
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {items.map((item) => (
-                  <InventoryRow key={item.id} item={item} renderItemAction={renderItemAction} />
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
+          </div>
+        ) : error ? (
+          <div className="space-y-4 overflow-hidden rounded-xl border bg-card px-6 py-12 text-center">
+            <p role="alert" className="text-sm">{error}</p>
+            {onRetry && <Button variant="outline" onClick={onRetry}>Try again</Button>}
+          </div>
+        ) : (
+          <div>
+            <CategorySection
+              categoryKey="fridge"
+              title="Fridge"
+              items={fridge}
+              renderItemAction={renderItemAction}
+            />
+            <CategorySection
+              categoryKey="freezer"
+              title="Freezer"
+              items={freezer}
+              renderItemAction={renderItemAction}
+            />
+            <CategorySection
+              categoryKey="unknown"
+              title="Unknown"
+              items={unknown}
+              renderItemAction={renderItemAction}
+            />
+          </div>
+        )}
       </section>
 
       <Button className="mt-6 h-12 w-full text-base" onClick={() => setIsAddDialogOpen(true)} disabled={!onAddFood}>
