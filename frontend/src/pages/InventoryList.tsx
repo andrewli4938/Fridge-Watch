@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react'
+import { useState } from 'react'
 
+import { AddFoodDialog } from '@/components/AddFoodDialog'
 import { InventoryRow } from '@/components/InventoryRow'
 import { InventoryWarnings } from '@/components/InventoryWarnings'
 import { Button } from '@/components/ui/Button'
-import type { FoodItem } from '@/types/foodItem'
+import type { FoodItem, NewFoodItem } from '@/types/foodItem'
 
 interface InventoryListProps {
   items: FoodItem[]
@@ -11,7 +13,7 @@ interface InventoryListProps {
   error?: string | null
   isPreview?: boolean
   onRetry?: () => void
-  onAddFood?: () => void
+  onAddFood?: (item: NewFoodItem) => Promise<void>
   banner?: ReactNode
   renderItemAction?: (item: FoodItem) => ReactNode
 }
@@ -20,6 +22,8 @@ export function InventoryList({
   items, isLoading = false, error = null, isPreview = false,
   onRetry, onAddFood, banner, renderItemAction,
 }: InventoryListProps) {
+  const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
+
   return (
     <main className="mx-auto w-full max-w-3xl px-5 py-10 sm:px-8 sm:py-16">
       <header className="mb-10 flex flex-wrap items-center justify-between gap-3">
@@ -69,10 +73,16 @@ export function InventoryList({
         </div>
       </section>
 
-      <Button className="mt-6 h-12 w-full text-base" onClick={onAddFood} disabled={!onAddFood}>
+      <Button className="mt-6 h-12 w-full text-base" onClick={() => setIsAddDialogOpen(true)} disabled={!onAddFood}>
         Add food
       </Button>
       {!onAddFood && <p className="mt-3 text-center text-xs text-muted-foreground">Food entry is not available yet.</p>}
+      {isAddDialogOpen && onAddFood && (
+        <AddFoodDialog
+          onClose={() => setIsAddDialogOpen(false)}
+          onSubmit={onAddFood}
+        />
+      )}
     </main>
   )
 }

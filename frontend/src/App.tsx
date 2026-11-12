@@ -4,9 +4,9 @@ import { DeleteButton } from '@/components/DeleteButton'
 import { LogoutButton } from '@/components/LogoutButton'
 import { InventoryList } from '@/pages/InventoryList'
 import { Login } from '@/pages/Login'
-import { fetchItems } from '@/api'
+import { createItem, fetchItems } from '@/api'
 import { previewItems } from '@/data/previewItems'
-import type { FoodItem } from '@/types/foodItem'
+import type { FoodItem, NewFoodItem } from '@/types/foodItem'
 
 const isPreview = import.meta.env.DEV && !import.meta.env.VITE_API_URL
 
@@ -55,6 +55,23 @@ export function App() {
       </header>
       <InventoryList
         items={items}
+        onAddFood={async (newItem: NewFoodItem) => {
+          if (isPreview) {
+            setItems((currentItems) => [
+              ...currentItems,
+              {
+                ...newItem,
+                id: Math.max(0, ...currentItems.map((item) => item.id)) + 1,
+                effective_expiration_date: newItem.printed_expiration_date,
+                status: 'unknown',
+              },
+            ])
+            return
+          }
+
+          const createdItem = await createItem(newItem)
+          setItems((currentItems) => [...currentItems, createdItem])
+        }}
         isLoading={isLoading}
         error={error}
         isPreview={isPreview}
