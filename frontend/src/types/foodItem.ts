@@ -8,4 +8,6 @@ export interface FoodItem {
   shelf_life_days: number | null
   effective_expiration_date: string | null
   status: FoodStatus
+  category: 'fridge' | 'freezer' | 'unknown'
+
 }
