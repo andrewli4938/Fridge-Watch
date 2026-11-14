@@ -1,0 +1,106 @@
+Sprint 3 Plan:
+
+Goal: A user can scan several products on a phone, fix them on one review screen, save them together, and see a real expiration date and status for each in its Fridge, Freezer, or Unknown module.
+User Stories this Covers:
+3.1 Calculate Effective Expiration Dates (5 pts, G2): As a user, I want FridgeWatch to calculate expiration dates based on when food was opened or prepared so that I can better track its expected remaining usable life.
+3.2 Scan Multiple Products (8 pts, G1): As a user, I want to scan multiple food products using a camera so that I can add packaged groceries without manually entering each product.
+2.4 Review and Confirm Inventory Entries (5 pts, G1, pulled forward from the release plan's Sprint 2): As a user, I want to review and edit suggested inventory information before saving so that my refrigerator inventory contains accurate information.
+—----------------------------------------------------------------------------------------------------------------------------
+Features:
+Barcode scanner (3.2): opens the camera, keeps scanning continuously, confirms each successful read (flash or vibration), ignores re-reads of the same code within about 2 seconds, and offers a type-the-number fallback.
+Product lookup (3.2): turns a barcode into a name, brand, and category using Open Food Facts, and caches results in our database so repeat scans are fast. Unknown barcodes still become a row the user fills in.
+Scan session list (3.2): every scan adds a row to a running list. Scanning the same product twice makes two separate records, as the release plan requires for identical products.
+Review screen (2.4): one editable table of everything just scanned (name, category, opened or prepared date, printed date, shelf-life days). One "Save all" button sends everything in a single request.
+Effective expiration date (3.1): calculated from the rules in the next section, replacing the Sprint 2 dummy date. The list shows the date and its source.
+
+Mark as opened/set prepared date (3.1): changing either date recalculates the effective date immediately.
+Manual override (3.1 / 2.1): the user can set the date themselves and it wins over any calculation.
+Edit item (2.1, Should) and quick-add list (3.3, Should).
+Search, sort, filter (2.2) and consumed or discarded (3.4) are stretch.
+
+
+How the effective expiration date is decided
+The date comes from the first rule below that applies, and we save which rule produced it so the list can show "why". Open Food Facts rarely has a reliable expiry date, so we do not depend on it.
+The date comes from the first rule below that applies. Open Food Facts rarely has a reliable expiry date, so we do not depend on it.
+Freezer items: if the item is in the Freezer module, ignore the printed date and the opened date, and use the freezer default shelf life for its food type, counted from the day it went into the freezer (the day it was added). A frozen item is not judged by a printed date meant for the fridge.
+Earliest of the known dates: for Fridge and Unknown items, take the earliest of (a) the printed date and (b) opened date + days of life after opening (the item's shelf-life days if set, otherwise the food type's after-opening default). Choosing the earliest is the safe side for food.
+Food type default: if none of those exist, use the fridge default shelf life for the item's food type (dairy, leftovers, produce, meat and so on), counted from the day it was added. Items in the Unknown module use the fridge default. The default table is a fixed list of food types (dairy, eggs, meat, seafood, produce, leftovers, bread, drinks, other), each with a fridge number of days, a freezer number of days, and an after-opening number of days (how long it lasts once opened), kept as a dictionary in backend/expiration.py. Fill it from public guidance such as USDA FoodKeeper, using the shorter end of any range; the team should confirm the list and the numbers during Sprint 3.
+No date: with no food type either, show "No date" and ask the user to enter one. The status label stays "unknown" rather than guessing.
+
+
+The Fresh / Expiring soon / Expired labels and the dashboard banner keep working unchanged, because they read the effective date. Marking an item opened reruns the rules. All of it lives in one pure function in backend/expiration.py so it can be unit tested without a database.
+
+
+
+Technologies:
+Languages: Typescript, Python
+Frontend Framework: React
+Backend Framework: FastAPI REST API
+Storage/Database: PostgreSQL
+Shadcn
+
+Links:
+Repo: https://github.com/andrewli4938/Fridge-Watch
+Scrum board: https://github.com/users/andrewli4938/projects/1/views/1
+Latest release plan: Release Plan (revison 4)
+Read CONTRACT.md in repo
+
+Work split:
+#
+Name
+Job
+1.
+riz
+Database migration: add the new fields from CONTRACT.md (food_type, barcode, and quantity if the contract stores it) as columns on the food_items table, and create the products cache table (barcode, name, brand, food_type, fetched_at); existing rows keep their data and get empty values for the new columns, GET /products/{barcode} (Open Food Facts lookup + cache for future same items), POST /items/batch
+2.
+Jennifer
+backend/expiration.py with the effective-date rules and food type default table (a Python dictionary kept in expiration.py, not in the database and not sent through the API: each food type from CONTRACT.md with a fridge, a freezer, and an after-opening number of days), plus unit tests; mark-as-opened endpoint that reruns the rules (PATCH /items/{id}); replace the dummy date.nop
+3.
+Donovan
+Inventory list in three modules (Fridge, Freezer, Unknown); each item shows its own effective date and status, and its own mark-as-opened button that sends today's date as the opened date (Only for Fridge and Unknown, Freezer ignores open date); the Add item button now opens a choice between Enter manually and Scan barcode; Enter manually is the existing form, with location as a Fridge, Freezer or Unknown choice (default Unknown; reuse the field if the form already has it) and a new food type dropdown, and it saves through POST /items and shows the calculated date; Scan barcode opens the scanner (#4)
+4.
+Rin
+Scanner: camera permission handling, continuous decoding, repeat-read debounce, manual barcode fallback, scan session list (lookup after each decode; a failed lookup still adds the row with a blank name and opens its name field to type in right away; the list shows on the same screen as the camera; an Add item manually button adds a blank row for items with no barcode), Adding-to picker (Fridge, Freezer or Unknown; default Unknown). Saturday is a spike: prove decoding works on iPhone Safari and Android Chrome. Also updates CONTRACT.md with the new endpoints and fields (including the allowed food_type values) and tells #1 which columns and table to add
+5.
+Andrew
+Review screen (editable table with smart defaults, rows without a date flagged and sorted first, rows without a name flagged and blocked from saving, bulk-action bar, quantity stepper, location dropdown, food type dropdown, Save all, per-row remove); end-to-end integration checks on a phone; quick-add list only if the scanner fails
+
+Everyone tests their own piece before merging, fixes bugs in their own piece, updates README with their piece, and integrate as new features are added
+
+What is updated in CONTRACT.md this sprint
+
+quantity: request-only, not stored in the DB and not in the API response. Set per row on the review screen and sent only in the rows of POST /items/batch (default 1). The backend creates that many separate items on save.
+E.g user scans in one yogurt cup, review screen asks quantity -> quantity is 3
+Quantity 3 means 3 rows of yogurt cups in fridge (quantity is discarded after)
+
+API RESPONSE (New):
+food_type: one value from the allowed list, or null. Allowed values: dairy, eggs, meat, seafood, produce, leftovers, bread, drinks, other. The default shelf-life table is keyed on it.
+barcode: a string, or null for items without one.
+effective_expiration_date: now calculated by the rules in backend/expiration.py instead of the dummy date, and can be null ("No date"). status is "unknown" in that case.
+shelf_life_days counts from opened_date. Comment only, no change in behavior.
+FOOD ITEM DB:
+quantity: Set per row on review screen, . Either it exists only in the rows sent to POST /items/batch and becomes that many separate items on save, or it is stored on the item.
+barcode: a string, or null for items without one.
+
+
+ENDPOINTS THAT CHANGE THIS SPRINT/NEW:
+
+DATABASE:
+
+Dependencies
+Dependencies
+Saturday (day 1), contract first: CONTRACT.md is updated with the new endpoints and fields, including the shape of a scanned row handed from the scanner to the review screen. Everyone else codes against mock responses until the backend is pushed.
+
+
+#4’s spike (Saturday): decide by Saturday night whether the chosen library works on both phones. If it does not, ship manual barcode entry plus the quick-add list.
+HTTPS (#2): needed before anyone can test the camera on a phone. Until then, test on a laptop webcam over localhost, or use a temporary HTTPS tunnel.
+Expiration function: #2’s expiration.py is a pure function, so #1’s endpoints import it. Until it lands, #1 keeps returning the Sprint 2 dummy date.
+Shared frontend files: each person keeps to their own files (see the work split). #3 imports components from the others.
+Deadline Tuesday Nov 17. Sunday night: backend endpoints pushed and the frontend calling them, not mocks. Monday night: feature freeze, and anything not working is cut. Tuesday: bug fixes, README, deploy, and a phone check.
+
+Risks and fallbacks
+Product not found in Open Food Facts (likely for store brands): the review row is left blank for the user to type a name. The barcode is still saved.
+Same item scanned twice by accident: re-reads within about 2 seconds are ignored; after that a second scan is a second record.
+Wrong or missing dates: the review screen exists for exactly this; there is no override this sprint.
+Freezer item left in Unknown: it gets the fridge default and would show Expiring soon or Expired far too early. Default scans to Unknown and keep the location dropdown easy to reach.
+Tuesday deadline: work in the order 3.2, 2.4, 3.1, and cut from the bottom at the Monday night freeze.
