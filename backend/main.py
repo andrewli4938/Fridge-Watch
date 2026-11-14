@@ -1,6 +1,6 @@
 from datetime import date
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException, status
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 
@@ -103,3 +103,25 @@ def get_items(
         )
         for item in items
     ]
+
+
+@app.delete("/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_item(
+    item_id: int,
+    user_id: int = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+) -> None:
+    item = (
+        db.query(FoodItem)
+        .filter(FoodItem.id == item_id, FoodItem.user_id == user_id)
+        .first()
+    )
+    if not item:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Item not found",
+        )
+
+    db.delete(item)
+    db.commit()
+
