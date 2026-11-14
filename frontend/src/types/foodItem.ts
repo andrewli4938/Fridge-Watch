@@ -1,4 +1,5 @@
 export type FoodStatus = 'fresh' | 'expiring_soon' | 'expired' | 'unknown'
+export type FoodCategory = 'fridge' | 'freezer' | 'unknown'
 
 export interface FoodItem {
   id: number
@@ -8,6 +9,8 @@ export interface FoodItem {
   shelf_life_days: number | null
   effective_expiration_date: string | null
   status: FoodStatus
-  category: 'fridge' | 'freezer' | 'unknown'
+  category: FoodCategory
 
 }
+
+export type NewFoodItem = Omit<FoodItem, 'id' | 'effective_expiration_date' | 'status'>

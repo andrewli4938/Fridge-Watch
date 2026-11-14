@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react'
+import { useState } from 'react'
 
+import { AddFoodDialog } from '@/components/AddFoodDialog'
 import { CategorySection } from '@/components/CategorySection'
 import { InventoryWarnings } from '@/components/InventoryWarnings'
 import { Button } from '@/components/ui/Button'
-import type { FoodItem } from '@/types/foodItem'
+import type { FoodItem, NewFoodItem } from '@/types/foodItem'
 
 function partitionItemsByCategory(items: FoodItem[]): {
   fridge: FoodItem[]
@@ -34,7 +36,7 @@ interface InventoryListProps {
   error?: string | null
   isPreview?: boolean
   onRetry?: () => void
-  onAddFood?: () => void
+  onAddFood?: (item: NewFoodItem) => Promise<void>
   banner?: ReactNode
   renderItemAction?: (item: FoodItem) => ReactNode
 }
@@ -43,6 +45,8 @@ export function InventoryList({
   items, isLoading = false, error = null, isPreview = false,
   onRetry, onAddFood, banner, renderItemAction,
 }: InventoryListProps) {
+  const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
+
   const { fridge, freezer, unknown } = partitionItemsByCategory(items)
 
   return (
@@ -97,10 +101,16 @@ export function InventoryList({
         )}
       </section>
 
-      <Button className="mt-6 h-12 w-full text-base" onClick={onAddFood} disabled={!onAddFood}>
+      <Button className="mt-6 h-12 w-full text-base" onClick={() => setIsAddDialogOpen(true)} disabled={!onAddFood}>
         Add food
       </Button>
       {!onAddFood && <p className="mt-3 text-center text-xs text-muted-foreground">Food entry is not available yet.</p>}
+      {isAddDialogOpen && onAddFood && (
+        <AddFoodDialog
+          onClose={() => setIsAddDialogOpen(false)}
+          onSubmit={onAddFood}
+        />
+      )}
     </main>
   )
 }
