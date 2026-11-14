@@ -1,18 +1,112 @@
 # FridgeWatch
 
-## Frontend setup
+FridgeWatch tracks food in a user's fridge and flags what is expiring.
 
-The React + TypeScript frontend lives in `frontend/`. Use Node.js 22.12 or newer:
+## Database Setup
+
+Follow these steps to set up PostgreSQL, create a dedicated database user, and grant all necessary permissions.
+
+### 1. Open the PostgreSQL shell
+
+Connect to PostgreSQL using the interactive terminal (`psql`):
+
+```bash
+# On Linux (as postgres system user):
+sudo -u postgres psql
+
+# On macOS (Homebrew) or Windows:
+psql postgres
+```
+
+### 2. Create the user and database
+
+In the `psql` prompt, run the following SQL commands (replace `fridge` and `fridgewatch` if you prefer custom credentials):
+
+```sql
+-- Create a new user with a password
+CREATE USER fridge WITH PASSWORD 'fridge';
+
+-- Create the database owned by that user
+CREATE DATABASE fridgewatch OWNER fridge;
+
+-- Grant privileges on the database
+GRANT ALL PRIVILEGES ON DATABASE fridgewatch TO fridge;
+
+-- Connect to the newly created database to configure schema permissions (required for PostgreSQL 15+)
+\c fridgewatch
+GRANT ALL ON SCHEMA public TO fridge;
+```
+
+Type `\q` and press Enter to exit `psql`.
+
+### 3. Configure the environment variables
+
+Create the `.env` file in `backend/` using `touch`, then copy the example configuration:
+
+```bash
+touch backend/.env
+cp .env.example backend/.env
+```
+
+Ensure `DATABASE_URL` matches your PostgreSQL credentials (user and password):
+
+```text
+DATABASE_URL=postgresql+psycopg2://fridge:fridge@localhost:5432/fridgewatch
+```
+
+> **Note:** SQLAlchemy automatically creates the database tables (`users`, `food_items`) and seeds a default test user when the FastAPI backend starts up.
+
+---
+
+## Running the Application (Frontend & Backend)
+
+The frontend and backend both run development servers with auto-reloading and live log output. The recommended way to run both at the same time is to open **two terminal tabs/windows** from the repository root.
+
+### Terminal 1: Backend (FastAPI)
+
+From the repository root:
+
+```bash
+# Create and activate a Python virtual environment (if not already done)
+python3 -m venv venv
+source venv/bin/activate       # On Windows: venv\Scripts\activate
+
+# Install backend dependencies
+pip install -r backend/requirements.txt   # (or `cd backend && pip install -r requirements.txt`)
+
+# Start the FastAPI server with auto-reload
+uvicorn backend.main:app --reload
+```
+
+- **API URL:** `http://localhost:8000`
+- **Interactive API Docs (Swagger UI):** `http://localhost:8000/docs`
+
+### Terminal 2: Frontend (React + Vite)
+
+In a separate terminal window:
 
 ```bash
 cd frontend
+
+# Set up local frontend environment (points to backend API)
+cp .env.example .env.local
+
+# Install frontend dependencies
 npm ci
+
+# Start the Vite development server
 npm run dev
 ```
 
-The app intentionally renders a blank page until feature work begins. See
-[the frontend README](frontend/README.md) for the setup explanation, checks, and
-instructions for adding shadcn/ui components.
+- **App URL:** `http://localhost:5173`
+
+---
+
+## Frontend Details
+
+The React + TypeScript frontend lives in `frontend/`. See [the frontend README](frontend/README.md) for the setup explanation, build/lint checks, and instructions for adding shadcn/ui components.
+
+---
 
 ## Contributors
 - **Rin Kaur**
