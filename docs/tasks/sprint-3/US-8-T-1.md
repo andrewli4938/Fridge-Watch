@@ -2,7 +2,7 @@
 id: US-8-T-1
 story: US-8
 sprint: 3
-assignee: Jennifer W.
+assignee: Jennifer Wolfe
 estimate_hours: 3
 ---
 
