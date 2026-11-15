@@ -19,6 +19,11 @@ class ItemCreate(BaseModel):
     shelf_life_days: int | None = None
 
 
+class ItemPatch(BaseModel):
+    opened_date: date
+    shelf_life_days: int | None = None
+
+
 class ItemResponse(BaseModel):
     id: int
     name: str
@@ -72,6 +77,14 @@ def create_item(
     db.add(new_item)
     db.commit()
     db.refresh(new_item)
+    try:
+        from backend.expiration import calculate_effective_expiration_date, calculate_status
+    except ImportError:
+        def calculate_status(_item):
+            return "unknown"
+        def calculate_effective_expiration_date(_item):
+            return None
+
     return ItemResponse(
         id=new_item.id,
         name=new_item.name,
@@ -79,8 +92,8 @@ def create_item(
         printed_expiration_date=new_item.printed_expiration_date,
         opened_date=new_item.opened_date,
         shelf_life_days=new_item.shelf_life_days,
-        effective_expiration_date=None,
-        status="unknown",
+        effective_expiration_date=calculate_effective_expiration_date(new_item),
+        status=calculate_status(new_item),
     )
 
 
@@ -112,6 +125,51 @@ def get_items(
         )
         for item in items
     ]
+
+
+@app.patch("/items/{item_id}", response_model=ItemResponse)
+def patch_item(
+    item_id: int,
+    payload: ItemPatch,
+    user_id: int = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+) -> ItemResponse:
+    item = (
+        db.query(FoodItem)
+        .filter(FoodItem.id == item_id, FoodItem.user_id == user_id)
+        .first()
+    )
+    if not item:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Item not found",
+        )
+
+    item.opened_date = payload.opened_date
+    if payload.shelf_life_days is not None:
+        item.shelf_life_days = payload.shelf_life_days
+
+    db.commit()
+    db.refresh(item)
+
+    try:
+        from backend.expiration import calculate_effective_expiration_date, calculate_status
+    except ImportError:
+        def calculate_status(_item):
+            return "unknown"
+        def calculate_effective_expiration_date(_item):
+            return None
+
+    return ItemResponse(
+        id=item.id,
+        name=item.name,
+        category=item.category,
+        printed_expiration_date=item.printed_expiration_date,
+        opened_date=item.opened_date,
+        shelf_life_days=item.shelf_life_days,
+        effective_expiration_date=calculate_effective_expiration_date(item),
+        status=calculate_status(item),
+    )
 
 
 @app.delete("/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
