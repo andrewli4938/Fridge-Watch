@@ -2,16 +2,20 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode'
 import { CameraPermission } from '@/components/CameraPermission'
 import { ManualBarcodeEntry } from '@/components/ManualBarcodeEntry'
+import { LocationPicker, type StorageLocation } from '@/components/LocationPicker'
+import { ScanSessionList, type ScannedRow } from '@/components/ScanSessionList'
 import { useBarcodeDebounce } from '@/hooks/useBarcodeDebounce'
+import { getProduct } from '@/services/productApi'
 
 export interface ScannerPageProps {
   onScan?: (barcode: string) => void
 }
 
 export function ScannerPage({ onScan }: ScannerPageProps) {
+  const [currentLocation, setCurrentLocation] = useState<StorageLocation>('unknown')
+  const [rows, setRows] = useState<ScannedRow[]>([])
   const [isCameraActive, setIsCameraActive] = useState(false)
   const [isFlashing, setIsFlashing] = useState(false)
-  const [scannedHistory, setScannedHistory] = useState<string[]>([])
   const flashTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const { shouldAccept, markDecoded } = useBarcodeDebounce(2000)
@@ -27,17 +31,64 @@ export function ScannerPage({ onScan }: ScannerPageProps) {
   }, [])
 
   const handleBarcode = useCallback(
-    (barcode: string) => {
-      if (!shouldAccept(barcode)) {
-        return
+    async (barcode: string, options?: { skipDebounce?: boolean }) => {
+      const trimmed = barcode.trim()
+      if (!trimmed) return
+
+      if (!options?.skipDebounce) {
+        if (!shouldAccept(trimmed)) {
+          return
+        }
+        markDecoded(trimmed)
       }
 
-      markDecoded(barcode)
       triggerFlash()
-      onScan?.(barcode)
-      setScannedHistory((prev) => [barcode, ...prev])
+      onScan?.(trimmed)
+
+      const rowId = `scan-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
+      const newRow: ScannedRow = {
+        id: rowId,
+        barcode: trimmed,
+        name: '',
+        food_type: null,
+        category: currentLocation,
+        loading: true,
+      }
+
+      // Append row at the bottom (newest at bottom)
+      setRows((prev) => [...prev, newRow])
+
+      try {
+        const product = await getProduct(trimmed)
+        setRows((prev) =>
+          prev.map((row) =>
+            row.id === rowId
+              ? {
+                  ...row,
+                  name: product.name,
+                  food_type: product.food_type,
+                  loading: false,
+                }
+              : row
+          )
+        )
+      } catch {
+        // On 404 or lookup failure, keep barcode, leave name empty, set loading false
+        setRows((prev) =>
+          prev.map((row) =>
+            row.id === rowId
+              ? {
+                  ...row,
+                  name: '',
+                  food_type: null,
+                  loading: false,
+                }
+              : row
+          )
+        )
+      }
     },
-    [shouldAccept, markDecoded, triggerFlash, onScan]
+    [currentLocation, onScan, shouldAccept, markDecoded, triggerFlash]
   )
 
   useEffect(() => {
@@ -98,6 +149,29 @@ export function ScannerPage({ onScan }: ScannerPageProps) {
     }
   }, [isCameraActive, handleBarcode])
 
+  const handleAddBlank = useCallback(() => {
+    const rowId = `blank-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
+    const blankRow: ScannedRow = {
+      id: rowId,
+      barcode: null,
+      name: '',
+      food_type: null,
+      category: currentLocation,
+      loading: false,
+    }
+    setRows((prev) => [...prev, blankRow])
+  }, [currentLocation])
+
+  const handleRemove = useCallback((id: string) => {
+    setRows((prev) => prev.filter((row) => row.id !== id))
+  }, [])
+
+  const handleNameChange = useCallback((id: string, name: string) => {
+    setRows((prev) =>
+      prev.map((row) => (row.id === id ? { ...row, name } : row))
+    )
+  }, [])
+
   return (
     <div className="relative min-h-screen bg-background p-4 sm:p-6">
       {/* Screen flash overlay feedback on successful scan */}
@@ -119,39 +193,46 @@ export function ScannerPage({ onScan }: ScannerPageProps) {
           </p>
         </div>
 
+        {/* Location picker */}
+        <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
+          <LocationPicker
+            value={currentLocation}
+            onChange={setCurrentLocation}
+          />
+        </div>
+
         {/* Camera Feed Viewport */}
-        <CameraPermission
-          onScan={handleBarcode}
-          onStreamReady={() => setIsCameraActive(true)}
-        >
-          <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-black shadow-inner">
-            <div id="barcode-scanner-viewport" className="h-full w-full" />
-          </div>
-        </CameraPermission>
+        <div data-testid="camera-feed">
+          <CameraPermission
+            onScan={(code) => handleBarcode(code, { skipDebounce: true })}
+            onStreamReady={() => setIsCameraActive(true)}
+          >
+            <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-black shadow-inner flex items-center justify-center text-muted-foreground">
+              <div id="barcode-scanner-viewport" className="h-full w-full" />
+              <span className="absolute text-xs text-zinc-400">
+                Camera active — point at barcode
+              </span>
+            </div>
+          </CameraPermission>
+        </div>
 
         {/* Manual Barcode Fallback */}
         <div className="rounded-xl border border-border bg-card p-4 shadow-sm space-y-3">
           <h2 className="text-sm font-medium text-foreground">
             Can&apos;t scan? Enter barcode manually:
           </h2>
-          <ManualBarcodeEntry onSubmit={handleBarcode} />
+          <ManualBarcodeEntry
+            onSubmit={(code) => handleBarcode(code, { skipDebounce: true })}
+          />
         </div>
 
-        {/* Scanned history log */}
-        {scannedHistory.length > 0 && (
-          <div className="rounded-xl border border-border bg-card p-4 space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Recent Scans ({scannedHistory.length})
-            </h3>
-            <ul className="divide-y divide-border text-sm">
-              {scannedHistory.map((barcode, idx) => (
-                <li key={`${barcode}-${idx}`} className="py-1.5 font-mono text-xs">
-                  {barcode}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        {/* Scan Session List */}
+        <ScanSessionList
+          rows={rows}
+          onRemove={handleRemove}
+          onNameChange={handleNameChange}
+          onAddBlank={handleAddBlank}
+        />
       </div>
     </div>
   )
