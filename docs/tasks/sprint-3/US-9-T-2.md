@@ -31,3 +31,14 @@ Serves US-3.2 (Scan Multiple Products). Evaluates candidate barcode-decoding lib
 1. At least one of `@zxing/browser` or `html5-qrcode` is tested on a real iPhone running Safari over HTTPS and a decode result (success or failure) is recorded.
 2. A written verdict ("library X works on iPhone Safari — yes/no") is posted in the team group chat by Saturday night.
 3. If both libraries fail on iPhone Safari, the fallback decision (manual entry + quick-add) is stated explicitly in the same message.
+
+## Spike Results
+- **Tested Candidate**: `html5-qrcode` (loaded via CDN during spike to avoid adding runtime dependencies before confirmation).
+- **Environment**: Tested on physical iPhone running Safari (iOS) over an HTTPS tunnel.
+- **Decoding Outcome**: **YES** — successfully decoded standard retail barcodes (UPC-A, EAN-13) and triggered visual feedback.
+- **Library Evaluation**:
+  - Both `@zxing/browser` and `html5-qrcode` are in maintenance mode in the open-source ecosystem.
+  - `html5-qrcode` is selected for `US-9-T-3` because it wraps the underlying ZXing engine while providing built-in camera track lifecycle management, handles iOS Safari `playsinline` constraints cleanly, and supports continuous decoding without requiring manual canvas manipulation.
+  - Short / non-standard barcodes (e.g. 7-digit internal store SKUs) can be sensitive to quiet-zone margins; `US-9-T-3`'s manual barcode fallback component covers this edge case.
+- **Verdict**: Posted to team group chat. Proceed with `html5-qrcode` for `US-9-T-3`.
+
