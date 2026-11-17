@@ -1,6 +1,10 @@
-import { useState, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
+import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode'
+import { CameraPermission } from '@/components/CameraPermission'
+import { ManualBarcodeEntry } from '@/components/ManualBarcodeEntry'
 import { LocationPicker, type StorageLocation } from '@/components/LocationPicker'
 import { ScanSessionList, type ScannedRow } from '@/components/ScanSessionList'
+import { useBarcodeDebounce } from '@/hooks/useBarcodeDebounce'
 import { getProduct } from '@/services/productApi'
 
 export interface ScannerPageProps {
@@ -10,12 +14,36 @@ export interface ScannerPageProps {
 export function ScannerPage({ onScan }: ScannerPageProps) {
   const [currentLocation, setCurrentLocation] = useState<StorageLocation>('unknown')
   const [rows, setRows] = useState<ScannedRow[]>([])
-  const [manualBarcode, setManualBarcode] = useState('')
+  const [isCameraActive, setIsCameraActive] = useState(false)
+  const [isFlashing, setIsFlashing] = useState(false)
+  const flashTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const { shouldAccept, markDecoded } = useBarcodeDebounce(2000)
+
+  const triggerFlash = useCallback(() => {
+    setIsFlashing(true)
+    if (flashTimeoutRef.current) {
+      clearTimeout(flashTimeoutRef.current)
+    }
+    flashTimeoutRef.current = setTimeout(() => {
+      setIsFlashing(false)
+    }, 150)
+  }, [])
 
   const handleBarcode = useCallback(
-    async (barcode: string) => {
+    async (barcode: string, options?: { skipDebounce?: boolean }) => {
       const trimmed = barcode.trim()
       if (!trimmed) return
+
+      if (!options?.skipDebounce) {
+        if (!shouldAccept(trimmed)) {
+          return
+        }
+        markDecoded(trimmed)
+      }
+
+      triggerFlash()
+      onScan?.(trimmed)
 
       const rowId = `scan-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
       const newRow: ScannedRow = {
@@ -29,7 +57,6 @@ export function ScannerPage({ onScan }: ScannerPageProps) {
 
       // Append row at the bottom (newest at bottom)
       setRows((prev) => [...prev, newRow])
-      onScan?.(trimmed)
 
       try {
         const product = await getProduct(trimmed)
@@ -61,8 +88,66 @@ export function ScannerPage({ onScan }: ScannerPageProps) {
         )
       }
     },
-    [currentLocation, onScan]
+    [currentLocation, onScan, shouldAccept, markDecoded, triggerFlash]
   )
+
+  useEffect(() => {
+    if (!isCameraActive) return
+
+    let isMounted = true
+    let html5QrCode: Html5Qrcode | null = null
+
+    try {
+      html5QrCode = new Html5Qrcode('barcode-scanner-viewport', {
+        formatsToSupport: [
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.UPC_E,
+          Html5QrcodeSupportedFormats.EAN_8,
+          Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.CODE_39,
+          Html5QrcodeSupportedFormats.QR_CODE,
+        ],
+        verbose: false,
+      })
+
+      const qrConfig = {
+        fps: 10,
+        qrbox: { width: 250, height: 250 },
+      }
+
+      html5QrCode
+        .start(
+          { facingMode: 'environment' },
+          qrConfig,
+          (decodedText) => {
+            if (isMounted) {
+              handleBarcode(decodedText)
+            }
+          },
+          () => {
+            // Ignore frame decode misses during continuous stream
+          }
+        )
+        .catch((err) => {
+          console.error('Failed to start barcode scanner:', err)
+        })
+    } catch (err) {
+      console.error('Html5Qrcode initialization error:', err)
+    }
+
+    return () => {
+      isMounted = false
+      if (html5QrCode) {
+        html5QrCode
+          .stop()
+          .then(() => html5QrCode?.clear())
+          .catch(() => {
+            // Cleanup error handling
+          })
+      }
+    }
+  }, [isCameraActive, handleBarcode])
 
   const handleAddBlank = useCallback(() => {
     const rowId = `blank-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
@@ -87,22 +172,24 @@ export function ScannerPage({ onScan }: ScannerPageProps) {
     )
   }, [])
 
-  const handleManualSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!manualBarcode.trim()) return
-    handleBarcode(manualBarcode)
-    setManualBarcode('')
-  }
-
   return (
     <div className="relative min-h-screen bg-background p-4 sm:p-6">
+      {/* Screen flash overlay feedback on successful scan */}
+      {isFlashing && (
+        <div
+          data-testid="screen-flash-overlay"
+          aria-hidden="true"
+          className="fixed inset-0 z-50 pointer-events-none bg-white opacity-80 transition-opacity"
+        />
+      )}
+
       <div className="mx-auto max-w-md space-y-6">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Scan Products
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Scan barcodes or enter them manually to add to your fridge.
+            Point camera at a barcode or enter it manually below.
           </p>
         </div>
 
@@ -115,37 +202,28 @@ export function ScannerPage({ onScan }: ScannerPageProps) {
         </div>
 
         {/* Camera Feed Viewport */}
-        <div
-          data-testid="camera-feed"
-          className="relative aspect-square w-full overflow-hidden rounded-xl bg-black shadow-inner flex items-center justify-center text-muted-foreground"
-        >
-          <div id="barcode-scanner-viewport" className="h-full w-full" />
-          <span className="absolute text-xs text-zinc-400">
-            Camera active — point at barcode
-          </span>
+        <div data-testid="camera-feed">
+          <CameraPermission
+            onScan={(code) => handleBarcode(code, { skipDebounce: true })}
+            onStreamReady={() => setIsCameraActive(true)}
+          >
+            <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-black shadow-inner flex items-center justify-center text-muted-foreground">
+              <div id="barcode-scanner-viewport" className="h-full w-full" />
+              <span className="absolute text-xs text-zinc-400">
+                Camera active — point at barcode
+              </span>
+            </div>
+          </CameraPermission>
         </div>
 
         {/* Manual Barcode Fallback */}
         <div className="rounded-xl border border-border bg-card p-4 shadow-sm space-y-3">
           <h2 className="text-sm font-medium text-foreground">
-            Enter barcode manually
+            Can&apos;t scan? Enter barcode manually:
           </h2>
-          <form onSubmit={handleManualSubmit} className="flex gap-2">
-            <input
-              type="text"
-              aria-label="Enter barcode"
-              placeholder="e.g. 012345678905"
-              value={manualBarcode}
-              onChange={(e) => setManualBarcode(e.target.value)}
-              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            />
-            <button
-              type="submit"
-              className="shrink-0 rounded-md bg-primary px-3 py-1 text-sm font-medium text-primary-foreground shadow hover:bg-primary/90 transition-colors"
-            >
-              Scan
-            </button>
-          </form>
+          <ManualBarcodeEntry
+            onSubmit={(code) => handleBarcode(code, { skipDebounce: true })}
+          />
         </div>
 
         {/* Scan Session List */}

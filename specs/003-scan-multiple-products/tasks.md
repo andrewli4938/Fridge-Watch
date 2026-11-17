@@ -42,10 +42,10 @@
 
 **Independent Test**: Verdict message exists in team chat; fallback plan stated if both libraries fail.
 
-- [ ] T012 Set up an HTTPS tunnel to localhost (ngrok or localtunnel) and confirm the scanner page loads on iPhone Safari over that URL
-- [ ] T013 Write a minimal spike script (not in `src/` — a throwaway file or CodePen) that calls `getUserMedia` and passes the stream to `@zxing/browser`'s `BrowserMultiFormatReader`; hold a real EAN-13 barcode in front of the rear camera on iPhone Safari and record whether it decodes
-- [ ] T014 If T013 fails: repeat T013 with `html5-qrcode` and record result
-- [ ] T015 Post the verdict in team chat: chosen library name (or "fallback: manual entry") with one-sentence reason; spike code is discarded
+- [ x] T012 Set up an HTTPS tunnel to localhost (ngrok or localtunnel) and confirm the scanner page loads on iPhone Safari over that URL
+- [x ] T013 Write a minimal spike script (not in `src/` — a throwaway file or CodePen) that calls `getUserMedia` and passes the stream to `@zxing/browser`'s `BrowserMultiFormatReader`; hold a real EAN-13 barcode in front of the rear camera on iPhone Safari and record whether it decodes
+- [ x] T014 If T013 fails: repeat T013 with `html5-qrcode` and record result
+- [x ] T015 Post the verdict in team chat: chosen library name (or "fallback: manual entry") with one-sentence reason; spike code is discarded
 
 **Checkpoint**: Team knows which library to use before T-3 starts. ✅
 
@@ -59,19 +59,19 @@
 
 ### Implementation for US-3.2-T-3
 
-- [ ] T016 [US2] Implement `useBarcodeDebounce.ts` in `frontend/src/hooks/useBarcodeDebounce.ts`: use a `useRef<Map<string, number>>` to track last-decoded timestamps; export `shouldAccept(barcode: string): boolean` (returns false if same barcode decoded < 2000 ms ago) and `markDecoded(barcode: string): void`
-- [ ] T017 [US2] Implement `CameraPermission.tsx` in `frontend/src/components/CameraPermission.tsx`: call `getUserMedia({ video: { facingMode: 'environment' } })` on mount; manage `permissionState` (`'idle' | 'requesting' | 'granted' | 'denied' | 'no-camera'`); classify `DOMException` names per [research.md](research.md); bind `stream.getVideoTracks()[0].addEventListener('ended', ...)` for mid-session revoke; call `stream.getTracks().forEach(t => t.stop())` on unmount; accept `children: (stream: MediaStream) => ReactNode` and `onFallback: () => void` props
-- [ ] T018 [P] [US2] Implement `PermissionDenied.tsx` in `frontend/src/components/PermissionDenied.tsx`: accept `message: string` and `onFallback: () => void`; render message text, device-settings instruction, and "Enter barcode manually" button
-- [ ] T019 [P] [US2] Implement `NoCameraFound.tsx` in `frontend/src/components/NoCameraFound.tsx`: accept `message: string` and `onFallback: () => void`; render no-camera message and "Enter barcode manually" button
-- [ ] T020 [US2] Integrate decode loop in `ScannerPage.tsx`: after permission is granted, start the barcode library's continuous-decode loop on the `MediaStream`; on each decode event call `shouldAccept(barcode)` — if accepted call `markDecoded(barcode)`, trigger a 150 ms screen flash (boolean state flag toggling a full-screen white overlay), and add a row to the session list
-- [ ] T021 [US2] Implement `ManualBarcodeEntry.tsx` in `frontend/src/components/ManualBarcodeEntry.tsx`: text input + submit button; reject empty string and strings containing non-numeric characters with inline message "Please enter a numeric barcode"; on valid submit call `onSubmit(barcode: string)` prop
-- [ ] T022 [US2] Write tests in `frontend/src/components/CameraPermission.test.tsx` (all names start with `US-3.2-T-3`):
+- [x] T016 [US2] Implement `useBarcodeDebounce.ts` in `frontend/src/hooks/useBarcodeDebounce.ts`: use a `useRef<Map<string, number>>` to track last-decoded timestamps; export `shouldAccept(barcode: string): boolean` (returns false if same barcode decoded < 2000 ms ago) and `markDecoded(barcode: string): void`
+- [x] T017 [US2] Implement `CameraPermission.tsx` in `frontend/src/components/CameraPermission.tsx`: call `getUserMedia({ video: { facingMode: 'environment' } })` on mount; manage `permissionState` (`'idle' | 'requesting' | 'granted' | 'denied' | 'no-camera'`); classify `DOMException` names per [research.md](research.md); bind `stream.getVideoTracks()[0].addEventListener('ended', ...)` for mid-session revoke; call `stream.getTracks().forEach(t => t.stop())` on unmount; accept `children: (stream: MediaStream) => ReactNode` and `onFallback: () => void` props
+- [x] T018 [P] [US2] Implement `PermissionDenied.tsx` in `frontend/src/components/PermissionDenied.tsx`: accept `message: string` and `onFallback: () => void`; render message text, device-settings instruction, and "Enter barcode manually" button
+- [x] T019 [P] [US2] Implement `NoCameraFound.tsx` in `frontend/src/components/NoCameraFound.tsx`: accept `message: string` and `onFallback: () => void`; render no-camera message and "Enter barcode manually" button
+- [x] T020 [US2] Integrate decode loop in `ScannerPage.tsx`: after permission is granted, start the barcode library's continuous-decode loop on the `MediaStream`; on each decode event call `shouldAccept(barcode)` — if accepted call `markDecoded(barcode)`, trigger a 150 ms screen flash (boolean state flag toggling a full-screen white overlay), and add a row to the session list
+- [x] T021 [US2] Implement `ManualBarcodeEntry.tsx` in `frontend/src/components/ManualBarcodeEntry.tsx`: text input + submit button; reject empty string and strings containing non-numeric characters with inline message "Please enter a numeric barcode"; on valid submit call `onSubmit(barcode: string)` prop
+- [x] T022 [US2] Write tests in `frontend/src/components/CameraPermission.test.tsx` (all names start with `US-3.2-T-3`):
   - Mock `getUserMedia` resolving → assert children render-prop called
   - Mock `getUserMedia` throwing `NotAllowedError` → assert denial message visible
   - Mock `getUserMedia` throwing `NotFoundError` → assert no-camera message visible
   - Track `'ended'` event fires → assert transitions to denied state
   - Assert `onFallback` called when "Enter barcode manually" tapped
-- [ ] T023 [P] [US2] Write tests in `frontend/src/components/ManualBarcodeEntry.test.tsx` (all names start with `US-3.2-T-3`):
+- [x] T023 [P] [US2] Write tests in `frontend/src/components/ManualBarcodeEntry.test.tsx` (all names start with `US-3.2-T-3`):
   - Empty submit → no `onSubmit` call; validation message shown
   - Non-numeric submit → no `onSubmit` call; validation message shown
   - Valid numeric string → `onSubmit` called with that value
