@@ -88,12 +88,17 @@ export function ScannerPage({ onScan, onReview }: ScannerPageProps) {
                   name: product.name,
                   food_type: product.food_type,
                   loading: false,
+                  error: null,
                 }
               : row
           )
         )
-      } catch {
-        // On 404 or lookup failure, keep barcode, leave name empty, set loading false
+      } catch (err: unknown) {
+        // 404 produces blank-name row with no error; network/other errors show non-blocking inline error
+        const is404 =
+          Boolean(err && typeof err === 'object' && 'status' in err && (err as { status?: number }).status === 404) ||
+          (err instanceof Error && err.message.toLowerCase().includes('not found'))
+
         setRows((prev) =>
           prev.map((row) =>
             row.id === rowId
@@ -102,6 +107,7 @@ export function ScannerPage({ onScan, onReview }: ScannerPageProps) {
                   name: '',
                   food_type: null,
                   loading: false,
+                  error: is404 ? null : 'Lookup failed (network error)',
                 }
               : row
           )

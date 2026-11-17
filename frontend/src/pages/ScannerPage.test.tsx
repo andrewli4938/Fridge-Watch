@@ -513,9 +513,10 @@ describe('ScannerPage (US-9-T-4)', () => {
       fireEvent.change(input, { target: { value: '987654' } })
       fireEvent.click(scanButton)
 
-      // Session still adds row and does not crash
+      // Session still adds row, shows non-blocking inline error, and does not crash
       const nameInput = await screen.findByRole('textbox', { name: /product name/i })
       expect(nameInput).toBeInTheDocument()
+      expect(await screen.findByText('Lookup failed (network error)')).toBeInTheDocument()
 
       const reviewButton = screen.getByRole('button', { name: /review/i })
       expect(reviewButton).not.toBeDisabled()
