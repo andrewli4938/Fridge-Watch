@@ -26,6 +26,21 @@ export interface HandoffRow {
   food_type: string | null
 }
 
+/**
+ * Scanner tuning constants (A/B testing)
+ */
+const DISABLE_FLIP = true
+const FORMATS_TO_SUPPORT: Html5QrcodeSupportedFormats[] = [
+  Html5QrcodeSupportedFormats.UPC_A,
+  Html5QrcodeSupportedFormats.UPC_E,
+  Html5QrcodeSupportedFormats.EAN_13,
+  Html5QrcodeSupportedFormats.EAN_8,
+  Html5QrcodeSupportedFormats.ITF,
+  Html5QrcodeSupportedFormats.CODE_128,
+  Html5QrcodeSupportedFormats.RSS_14,
+  Html5QrcodeSupportedFormats.RSS_EXPANDED,
+]
+
 export interface ScannerPageProps {
   onScan?: (barcode: string) => void
   onReview?: (rows: HandoffRow[]) => void
@@ -37,6 +52,77 @@ export function ScannerPage({ onScan, onReview }: ScannerPageProps) {
   const [isCameraActive, setIsCameraActive] = useState(false)
   const [isFlashing, setIsFlashing] = useState(false)
   const flashTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  // Dev-only debug measurement state (STEP 0 & STEP 0b)
+  const [debugFps, setDebugFps] = useState(0)
+  const [totalDecodes, setTotalDecodes] = useState(0)
+  const [lastDecodeDeltaMs, setLastDecodeDeltaMs] = useState<number | null>(null)
+  const [lastDecodeFrames, setLastDecodeFrames] = useState<number | null>(null)
+  const [framesAttemptedSinceLastDecode, setFramesAttemptedSinceLastDecode] = useState(0)
+  const [decodeHistory, setDecodeHistory] = useState<Array<{ deltaMs: number; frames: number }>>([])
+  const [trackSettings, setTrackSettings] = useState<{
+    width?: number
+    height?: number
+    frameRate?: number
+    label?: string
+  } | null>(null)
+  const [trackCapabilities, setTrackCapabilities] = useState<Record<string, unknown> | null>(null)
+
+  const frameCountRef = useRef(0)
+  const lastFpsTimeRef = useRef(0)
+  const lastDecodeBaselineRef = useRef<number | null>(null)
+  const framesSinceLastDecodeRef = useRef(0)
+
+  const updateTrackSettings = useCallback(() => {
+    const videoEl = document.querySelector<HTMLVideoElement>('#barcode-scanner-viewport video')
+    const stream = videoEl?.srcObject as MediaStream | null
+    const track = stream?.getVideoTracks()[0]
+    if (track) {
+      const settings = track.getSettings()
+      setTrackSettings({
+        width: settings.width,
+        height: settings.height,
+        frameRate: settings.frameRate,
+        label: track.label || '(no label)',
+      })
+
+      try {
+        if (typeof track.getCapabilities === 'function') {
+          setTrackCapabilities(track.getCapabilities() as Record<string, unknown>)
+        }
+      } catch {
+        // Ignore if getCapabilities is unsupported
+      }
+    }
+  }, [])
+
+  const updateTrackSettingsRef = useRef(updateTrackSettings)
+  useEffect(() => {
+    updateTrackSettingsRef.current = updateTrackSettings
+  }, [updateTrackSettings])
+
+  const onFrameProcessed = useCallback(() => {
+    frameCountRef.current++
+    framesSinceLastDecodeRef.current++
+    const now = performance.now()
+    if (!lastFpsTimeRef.current) {
+      lastFpsTimeRef.current = now
+      return
+    }
+    const elapsed = now - lastFpsTimeRef.current
+    if (elapsed >= 1000) {
+      setDebugFps(Math.round((frameCountRef.current * 1000) / elapsed))
+      setFramesAttemptedSinceLastDecode(framesSinceLastDecodeRef.current)
+      frameCountRef.current = 0
+      lastFpsTimeRef.current = now
+      updateTrackSettingsRef.current()
+    }
+  }, [])
+
+  const onFrameProcessedRef = useRef(onFrameProcessed)
+  useEffect(() => {
+    onFrameProcessedRef.current = onFrameProcessed
+  }, [onFrameProcessed])
 
   const { shouldAccept, markDecoded } = useBarcodeDebounce(2000)
 
@@ -125,21 +211,14 @@ export function ScannerPage({ onScan, onReview }: ScannerPageProps) {
 
     try {
       html5QrCode = new Html5Qrcode('barcode-scanner-viewport', {
-        formatsToSupport: [
-          Html5QrcodeSupportedFormats.EAN_13,
-          Html5QrcodeSupportedFormats.UPC_A,
-          Html5QrcodeSupportedFormats.UPC_E,
-          Html5QrcodeSupportedFormats.EAN_8,
-          Html5QrcodeSupportedFormats.CODE_128,
-          Html5QrcodeSupportedFormats.CODE_39,
-          Html5QrcodeSupportedFormats.QR_CODE,
-        ],
+        formatsToSupport: FORMATS_TO_SUPPORT,
         verbose: false,
       })
 
       const qrConfig = {
         fps: 10,
         qrbox: { width: 250, height: 250 },
+        disableFlip: DISABLE_FLIP,
       }
 
       html5QrCode
@@ -148,13 +227,42 @@ export function ScannerPage({ onScan, onReview }: ScannerPageProps) {
           qrConfig,
           (decodedText) => {
             if (isMounted) {
+              const now = performance.now()
+              const elapsed = lastDecodeBaselineRef.current
+                ? Math.round(now - lastDecodeBaselineRef.current)
+                : null
+              const framesAttempted = framesSinceLastDecodeRef.current
+
+              // Reset baseline and attempted frame counter on every decode (STEP 0b)
+              lastDecodeBaselineRef.current = now
+              framesSinceLastDecodeRef.current = 0
+              setFramesAttemptedSinceLastDecode(0)
+
+              if (elapsed !== null) {
+                setLastDecodeDeltaMs(elapsed)
+                setLastDecodeFrames(framesAttempted)
+                setDecodeHistory((prev) => [
+                  ...prev,
+                  { deltaMs: elapsed, frames: framesAttempted },
+                ])
+              }
+              setTotalDecodes((prev) => prev + 1)
+              onFrameProcessedRef.current()
               handleBarcode(decodedText)
             }
           },
           () => {
-            // Ignore frame decode misses during continuous stream
+            if (isMounted) {
+              onFrameProcessedRef.current()
+            }
           }
         )
+        .then(() => {
+          lastDecodeBaselineRef.current = performance.now()
+          framesSinceLastDecodeRef.current = 0
+          setFramesAttemptedSinceLastDecode(0)
+          updateTrackSettingsRef.current()
+        })
         .catch((err) => {
           console.error('Failed to start barcode scanner:', err)
         })
@@ -242,6 +350,61 @@ export function ScannerPage({ onScan, onReview }: ScannerPageProps) {
             onChange={setCurrentLocation}
           />
         </div>
+
+        {/* Dev-only debug strip (STEP 3) */}
+        {import.meta.env.DEV && (
+          <div
+            data-testid="scanner-debug-strip"
+            className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs font-mono text-amber-200 space-y-1.5"
+          >
+            <div className="flex items-center justify-between font-semibold border-b border-amber-500/20 pb-1">
+              <span>SCANNER DEBUG (STEP 3)</span>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] text-zinc-400">formats: 8</span>
+                <span className="text-[10px] text-zinc-400">flip: {DISABLE_FLIP ? 'off' : 'on'}</span>
+                <span>{debugFps} fps</span>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px]">
+              <div>
+                <span className="text-zinc-400">Total decodes:</span> {totalDecodes}
+              </div>
+              <div>
+                <span className="text-zinc-400">Last decode:</span>{' '}
+                {lastDecodeDeltaMs !== null
+                  ? `${lastDecodeDeltaMs} ms (${lastDecodeFrames} frames)`
+                  : 'none'}
+              </div>
+              <div className="col-span-2 text-zinc-300">
+                <span className="text-zinc-400">Current search:</span>{' '}
+                {framesAttemptedSinceLastDecode} frames attempted
+              </div>
+              {decodeHistory.length > 0 && (
+                <div className="col-span-2 text-[10px] text-zinc-400 truncate">
+                  History: {decodeHistory.slice(-4).map((d, i) => `#${i + 1}: ${d.deltaMs}ms (${d.frames}f)`).join(' | ')}
+                </div>
+              )}
+              <div className="col-span-2 truncate">
+                <span className="text-zinc-400">Track:</span>{' '}
+                {trackSettings
+                  ? `${trackSettings.width ?? '?'}x${trackSettings.height ?? '?'} @ ${trackSettings.frameRate ?? '?'}fps (${trackSettings.label})`
+                  : 'Detecting track…'}
+              </div>
+            </div>
+
+            {/* Read-only getCapabilities() display */}
+            <div className="border-t border-amber-500/20 pt-1 text-[10px]">
+              <span className="text-zinc-400 font-semibold">getCapabilities():</span>
+              {trackCapabilities ? (
+                <pre className="mt-1 max-h-28 overflow-y-auto overflow-x-auto rounded bg-black/50 p-1.5 text-[10px] text-amber-100 whitespace-pre-wrap">
+                  {JSON.stringify(trackCapabilities, null, 2)}
+                </pre>
+              ) : (
+                <span className="text-zinc-500 ml-1">Waiting for stream or unsupported</span>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Camera Feed Viewport */}
         <div data-testid="camera-feed">

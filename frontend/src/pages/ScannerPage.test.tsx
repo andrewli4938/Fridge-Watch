@@ -1,11 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react'
+import { Html5QrcodeSupportedFormats } from 'html5-qrcode'
 import { ScannerPage } from './ScannerPage'
 import * as productApi from '@/services/productApi'
 
 vi.mock('@/services/productApi')
 
 // Hoist mock references for Html5Qrcode
+const mockConstructor = vi.fn()
 const mockStart = vi.fn()
 const mockStop = vi.fn().mockResolvedValue(undefined)
 const mockClear = vi.fn().mockResolvedValue(undefined)
@@ -22,9 +24,15 @@ vi.mock('html5-qrcode', () => {
       CODE_128: 4,
       CODE_39: 5,
       QR_CODE: 6,
+      ITF: 8,
+      RSS_14: 12,
+      RSS_EXPANDED: 13,
     },
     Html5Qrcode: class {
       isScanning = true
+      constructor(...args: unknown[]) {
+        mockConstructor(...args)
+      }
       start = mockStart.mockImplementation(
         (_camera, _config, onScanSuccess) => {
           capturedScanSuccessCallback = onScanSuccess
@@ -49,6 +57,7 @@ describe('ScannerPage (US-9-T-3)', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     capturedScanSuccessCallback = null
+    mockConstructor.mockClear()
     mockStart.mockClear()
     mockStop.mockClear()
     mockClear.mockClear()
@@ -211,6 +220,25 @@ describe('ScannerPage (US-9-T-3)', () => {
     })
     expect(handleScan).not.toHaveBeenCalled()
     expect(screen.getByRole('alert')).toHaveTextContent(/please enter a numeric barcode/i)
+  })
+
+  it('US-9-T-6: Html5Qrcode is initialized with the expected formatsToSupport (Step 3)', async () => {
+    await renderScannerPage()
+    expect(mockConstructor).toHaveBeenCalledWith(
+      'barcode-scanner-viewport',
+      expect.objectContaining({
+        formatsToSupport: [
+          Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.UPC_E,
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.EAN_8,
+          Html5QrcodeSupportedFormats.ITF,
+          Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.RSS_14,
+          Html5QrcodeSupportedFormats.RSS_EXPANDED,
+        ],
+      })
+    )
   })
 })
 

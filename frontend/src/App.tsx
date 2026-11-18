@@ -4,6 +4,7 @@ import { DeleteButton } from '@/components/DeleteButton'
 import { LogoutButton } from '@/components/LogoutButton'
 import { InventoryList } from '@/pages/InventoryList'
 import { Login } from '@/pages/Login'
+import { ScannerPage } from '@/pages/ScannerPage'
 import { createItem, fetchItems } from '@/api'
 import { previewItems } from '@/data/previewItems'
 import type { FoodItem, NewFoodItem } from '@/types/foodItem'
@@ -34,6 +35,11 @@ export function App() {
 
     return () => controller.abort()
   }, [isLoggedIn, requestNumber])
+
+  // Support direct access to scanner via /scan or ?scan=true for mobile testing
+  if (typeof window !== 'undefined' && (window.location.pathname === '/scan' || window.location.search.includes('scan'))) {
+    return <ScannerPage />
+  }
 
   if (!isLoggedIn) {
     return (

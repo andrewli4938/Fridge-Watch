@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useRef } from 'react'
 import { type StorageLocation } from './LocationPicker'
 
 export interface ScannedRow {
@@ -27,17 +27,13 @@ interface ScanRowItemProps {
 
 function ScanRowItem({ row, onRemove, onNameChange }: ScanRowItemProps) {
   const inputRef = useRef<HTMLInputElement>(null)
-  const [isInputMode] = useState(() => row.name === '')
-
-  useEffect(() => {
-    if (isInputMode && !row.loading) {
-      inputRef.current?.focus()
-    }
-  }, [isInputMode, row.loading])
+  const isInputMode = row.name === ''
+  const hasFocusedRef = useRef(false)
 
   const setInputRef = (el: HTMLInputElement | null) => {
     inputRef.current = el
-    if (el && isInputMode && !row.loading) {
+    if (el && isInputMode && !row.loading && !hasFocusedRef.current) {
+      hasFocusedRef.current = true
       el.focus()
     }
   }
@@ -54,7 +50,6 @@ function ScanRowItem({ row, onRemove, onNameChange }: ScanRowItemProps) {
             <span className="sr-only">{row.name}</span>
             <input
               ref={setInputRef}
-              autoFocus
               type="text"
               aria-label="Product name"
               placeholder="Enter product name..."
@@ -86,8 +81,15 @@ function ScanRowItem({ row, onRemove, onNameChange }: ScanRowItemProps) {
       <button
         type="button"
         aria-label="Remove item"
-        onClick={() => onRemove(row.id)}
-        className="shrink-0 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
+        onClick={(e) => {
+          e.preventDefault()
+          e.stopPropagation()
+          if (document.activeElement instanceof HTMLElement) {
+            document.activeElement.blur()
+          }
+          onRemove(row.id)
+        }}
+        className="shrink-0 rounded-md bg-destructive text-destructive-foreground px-3 py-1.5 text-xs font-semibold shadow-sm hover:bg-destructive/90 active:scale-95 transition-all"
       >
         Remove
       </button>
