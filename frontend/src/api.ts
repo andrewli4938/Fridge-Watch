@@ -73,3 +73,42 @@ export async function fetchItems({ signal, token }: FetchItemsOptions = {}): Pro
   }
   return items as FoodItem[]
 }
+
+export async function markItemOpened(itemId: number, { token }: CreateItemOptions = {}): Promise<FoodItem> {
+  const baseUrl = import.meta.env.VITE_API_URL?.replace(/\/+$/, '')
+  if (!baseUrl) throw new Error('The inventory service is not configured.')
+
+  // A date-only API field represents the user's calendar day, not the UTC day.
+  const today = new Date()
+  const openedDate = [
+    today.getFullYear(),
+    String(today.getMonth() + 1).padStart(2, '0'),
+    String(today.getDate()).padStart(2, '0'),
+  ].join('-')
+
+  let response: Response
+  try {
+    response = await fetch(`${baseUrl}/items/${itemId}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ opened_date: openedDate }),
+    })
+  } catch {
+    throw new Error('Could not mark this item as opened. Please try again.')
+  }
+
+  if (!response.ok) {
+    throw new Error(response.status === 401
+      ? 'Please sign in again to mark food as opened.'
+      : 'Could not mark this item as opened. Please try again.')
+  }
+
+  const updated: unknown = await response.json()
+  if (!isFoodItem(updated) || updated.id !== itemId) {
+    throw new Error('The inventory service returned an unexpected response.')
+  }
+  return updated
+}
