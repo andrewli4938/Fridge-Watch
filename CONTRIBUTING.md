@@ -73,8 +73,9 @@ specify integration upgrade     # refresh the generated commands and templates
 | 5. Analyze (optional) | `/speckit-analyze` | consistency report across spec, plan and tasks |
 | 6. Implement | `/speckit-implement <task IDs>`, or code it yourself from `tasks.md` | code and tests |
 
-- Merge the spec PR with `Refs #<story>` (not `Closes`) before any code, and put its link in
-  the story's **Spec link** field, so reviewers can check the code against it.
+- Commit the spec on the first task branch that uses it, after that task's `-base` commit, or in
+  its own PR with `Refs #<story>` (not `Closes`). Put its link in the story's **Spec link** field
+  so reviewers can check the code against it.
 - `tasks.md` is a checklist for `/speckit-implement`, not a list of issues. In sprint planning the
   team splits the story into graded tasks (2+ hours, one owner). Each owner creates the Task issue,
   runs `/task-file <ID>` to draft `docs/tasks/sprint-N/<ID>.md`, commits it alone (section 2),
