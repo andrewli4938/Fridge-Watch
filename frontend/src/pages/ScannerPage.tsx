@@ -4,14 +4,34 @@ import { CameraPermission } from '@/components/CameraPermission'
 import { ManualBarcodeEntry } from '@/components/ManualBarcodeEntry'
 import { LocationPicker, type StorageLocation } from '@/components/LocationPicker'
 import { ScanSessionList, type ScannedRow } from '@/components/ScanSessionList'
+import { ReviewButton } from '@/components/ReviewButton'
 import { useBarcodeDebounce } from '@/hooks/useBarcodeDebounce'
 import { getProduct } from '@/services/productApi'
 
-export interface ScannerPageProps {
-  onScan?: (barcode: string) => void
+/**
+ * Agreed Handoff Contract with Andrew (US-2.4) for Review Screen:
+ * Route: /review
+ * HandoffRow shape:
+ *   - barcode: string | null
+ *   - name: string
+ *   - category: 'fridge' | 'freezer' | 'unknown'
+ *   - food_type: string | null
+ * Compatible with POST /items/batch in docs/api-contract.md.
+ * Rows with empty name are passed through for the review screen to handle/block.
+ */
+export interface HandoffRow {
+  barcode: string | null
+  name: string
+  category: StorageLocation
+  food_type: string | null
 }
 
-export function ScannerPage({ onScan }: ScannerPageProps) {
+export interface ScannerPageProps {
+  onScan?: (barcode: string) => void
+  onReview?: (rows: HandoffRow[]) => void
+}
+
+export function ScannerPage({ onScan, onReview }: ScannerPageProps) {
   const [currentLocation, setCurrentLocation] = useState<StorageLocation>('unknown')
   const [rows, setRows] = useState<ScannedRow[]>([])
   const [isCameraActive, setIsCameraActive] = useState(false)
@@ -68,12 +88,17 @@ export function ScannerPage({ onScan }: ScannerPageProps) {
                   name: product.name,
                   food_type: product.food_type,
                   loading: false,
+                  error: null,
                 }
               : row
           )
         )
-      } catch {
-        // On 404 or lookup failure, keep barcode, leave name empty, set loading false
+      } catch (err: unknown) {
+        // 404 produces blank-name row with no error; network/other errors show non-blocking inline error
+        const is404 =
+          Boolean(err && typeof err === 'object' && 'status' in err && (err as { status?: number }).status === 404) ||
+          (err instanceof Error && err.message.toLowerCase().includes('not found'))
+
         setRows((prev) =>
           prev.map((row) =>
             row.id === rowId
@@ -82,6 +107,7 @@ export function ScannerPage({ onScan }: ScannerPageProps) {
                   name: '',
                   food_type: null,
                   loading: false,
+                  error: is404 ? null : 'Lookup failed (network error)',
                 }
               : row
           )
@@ -172,6 +198,22 @@ export function ScannerPage({ onScan }: ScannerPageProps) {
     )
   }, [])
 
+  const handleReview = useCallback(() => {
+    if (rows.length === 0) return
+    const handoffRows: HandoffRow[] = rows.map(
+      ({ barcode, name, category, food_type }) => ({
+        barcode,
+        name,
+        category,
+        food_type,
+      })
+    )
+    onReview?.(handoffRows)
+    if (typeof window !== 'undefined' && window.history?.pushState) {
+      window.history.pushState({ rows: handoffRows }, '', '/review')
+    }
+  }, [rows, onReview])
+
   return (
     <div className="relative min-h-screen bg-background p-4 sm:p-6">
       {/* Screen flash overlay feedback on successful scan */}
@@ -232,6 +274,12 @@ export function ScannerPage({ onScan }: ScannerPageProps) {
           onRemove={handleRemove}
           onNameChange={handleNameChange}
           onAddBlank={handleAddBlank}
+        />
+
+        {/* Review Handoff Action */}
+        <ReviewButton
+          rows={rows}
+          onReview={handleReview}
         />
       </div>
     </div>

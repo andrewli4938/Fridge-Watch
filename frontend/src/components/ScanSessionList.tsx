@@ -8,6 +8,7 @@ export interface ScannedRow {
   food_type: string | null
   category: StorageLocation
   loading?: boolean
+  error?: string | null
 }
 
 export interface ScanSessionListProps {
@@ -66,6 +67,12 @@ function ScanRowItem({ row, onRemove, onNameChange }: ScanRowItemProps) {
           <div className="font-medium text-foreground text-sm truncate">
             {row.name}
           </div>
+        )}
+
+        {row.error && (
+          <p className="text-xs text-destructive font-medium" role="alert">
+            {row.error}
+          </p>
         )}
 
         <div className="flex items-center gap-2 text-xs text-muted-foreground">

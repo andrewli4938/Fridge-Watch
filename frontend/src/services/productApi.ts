@@ -4,17 +4,45 @@ export interface ProductResponse {
   food_type: string | null
 }
 
-export async function getProduct(barcode: string): Promise<ProductResponse> {
-  // Mock response until US-3.2-T-5 connects the real endpoint
-  if (barcode === '999999999999' || barcode.startsWith('404')) {
+export interface GetProductOptions {
+  signal?: AbortSignal
+  token?: string
+}
+
+export async function getProduct(
+  barcode: string,
+  options: GetProductOptions = {}
+): Promise<ProductResponse> {
+  const baseUrl = import.meta.env.VITE_API_URL?.replace(/\/+$/, '') ?? ''
+
+  const response = await fetch(`${baseUrl}/products/${encodeURIComponent(barcode)}`, {
+    signal: options.signal,
+    headers: options.token ? { Authorization: `Bearer ${options.token}` } : undefined,
+  })
+
+  if (response.status === 404) {
     const error = new Error('Product not found') as Error & { status?: number }
     error.status = 404
     throw error
   }
 
+  if (!response.ok) {
+    const error = new Error(`Product lookup failed with status ${response.status}`) as Error & {
+      status?: number
+    }
+    error.status = response.status
+    throw error
+  }
+
+  const data = (await response.json()) as {
+    barcode?: string
+    name?: string
+    food_type?: string | null
+  }
+
   return {
-    barcode,
-    name: `Sample Product ${barcode.slice(-4)}`,
-    food_type: 'other',
+    barcode: data.barcode || barcode,
+    name: data.name || '',
+    food_type: data.food_type ?? null,
   }
 }

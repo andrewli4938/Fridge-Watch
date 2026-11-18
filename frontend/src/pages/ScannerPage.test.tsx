@@ -411,4 +411,126 @@ describe('ScannerPage (US-9-T-4)', () => {
       expect(items[1]).toHaveTextContent('12345')
     })
   })
+
+  describe('ScannerPage (US-9-T-5: Handoff & Review)', () => {
+    it('US-9-T-5: AC 2 - Review button is rendered and disabled when the session list is empty', () => {
+      render(<ScannerPage />)
+
+      const reviewButton = screen.getByRole('button', { name: /review/i })
+      expect(reviewButton).toBeInTheDocument()
+      expect(reviewButton).toBeDisabled()
+    })
+
+    it('US-9-T-5: AC 1 - opens review screen pre-filled with every row from the session list when Review is tapped', async () => {
+      vi.mocked(productApi.getProduct).mockResolvedValueOnce({
+        barcode: '111',
+        name: 'Organic Milk',
+        food_type: 'dairy',
+      })
+
+      const onReview = vi.fn()
+      const pushStateSpy = vi.spyOn(window.history, 'pushState')
+
+      render(<ScannerPage onReview={onReview} />)
+
+      const input = screen.getByLabelText(/enter barcode/i)
+      const scanButton = screen.getByRole('button', { name: /scan|submit barcode/i })
+
+      fireEvent.change(input, { target: { value: '111' } })
+      fireEvent.click(scanButton)
+      await screen.findByText('Organic Milk')
+
+      const reviewButton = screen.getByRole('button', { name: /review/i })
+      expect(reviewButton).not.toBeDisabled()
+
+      fireEvent.click(reviewButton)
+
+      expect(onReview).toHaveBeenCalledTimes(1)
+      expect(onReview).toHaveBeenCalledWith([
+        {
+          barcode: '111',
+          name: 'Organic Milk',
+          category: 'unknown',
+          food_type: 'dairy',
+        },
+      ])
+      expect(pushStateSpy).toHaveBeenCalledWith(
+        {
+          rows: [
+            {
+              barcode: '111',
+              name: 'Organic Milk',
+              category: 'unknown',
+              food_type: 'dairy',
+            },
+          ],
+        },
+        '',
+        '/review'
+      )
+      pushStateSpy.mockRestore()
+    })
+
+    it('US-9-T-5: AC 4 - a barcode not found in backend produces a row with blank name passed to review screen', async () => {
+      vi.mocked(productApi.getProduct).mockRejectedValueOnce(new Error('Product not found'))
+
+      const onReview = vi.fn()
+      render(<ScannerPage onReview={onReview} />)
+
+      const input = screen.getByLabelText(/enter barcode/i)
+      const scanButton = screen.getByRole('button', { name: /scan|submit barcode/i })
+
+      fireEvent.change(input, { target: { value: '404000' } })
+      fireEvent.click(scanButton)
+
+      const nameInput = await screen.findByRole('textbox', { name: /product name/i })
+      expect(nameInput).toHaveValue('')
+
+      const reviewButton = screen.getByRole('button', { name: /review/i })
+      expect(reviewButton).not.toBeDisabled()
+
+      fireEvent.click(reviewButton)
+
+      expect(onReview).toHaveBeenCalledWith([
+        {
+          barcode: '404000',
+          name: '',
+          category: 'unknown',
+          food_type: null,
+        },
+      ])
+    })
+
+    it('US-9-T-5: AC 5 - a network error on product lookup does not crash session and allows proceeding to review screen', async () => {
+      vi.mocked(productApi.getProduct).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+
+      const onReview = vi.fn()
+      render(<ScannerPage onReview={onReview} />)
+
+      const input = screen.getByLabelText(/enter barcode/i)
+      const scanButton = screen.getByRole('button', { name: /scan|submit barcode/i })
+
+      fireEvent.change(input, { target: { value: '987654' } })
+      fireEvent.click(scanButton)
+
+      // Session still adds row, shows non-blocking inline error, and does not crash
+      const nameInput = await screen.findByRole('textbox', { name: /product name/i })
+      expect(nameInput).toBeInTheDocument()
+      expect(await screen.findByText('Lookup failed (network error)')).toBeInTheDocument()
+
+      const reviewButton = screen.getByRole('button', { name: /review/i })
+      expect(reviewButton).not.toBeDisabled()
+
+      fireEvent.click(reviewButton)
+
+      expect(onReview).toHaveBeenCalledWith([
+        {
+          barcode: '987654',
+          name: '',
+          category: 'unknown',
+          food_type: null,
+        },
+      ])
+    })
+  })
 })
