@@ -112,3 +112,47 @@ export async function markItemOpened(itemId: number, { token }: CreateItemOption
   }
   return updated
 }
+
+export interface RegisteredUser {
+  id: number
+  email: string
+}
+
+const REGISTER_FALLBACK_MESSAGE = 'Could not create your account. Please try again.'
+
+export async function registerUser(email: string, password: string): Promise<RegisteredUser> {
+  const baseUrl = import.meta.env.VITE_API_URL?.replace(/\/+$/, '')
+  if (!baseUrl) throw new Error(REGISTER_FALLBACK_MESSAGE)
+
+  let response: Response
+  try {
+    response = await fetch(`${baseUrl}/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    })
+  } catch {
+    // Network failure: the server could not be reached.
+    throw new Error(REGISTER_FALLBACK_MESSAGE)
+  }
+
+  // 400 and 409 carry a user-facing message from the API contract; show it as-is.
+  if (response.status === 400 || response.status === 409) {
+    const body: unknown = await response.json().catch(() => null)
+    const detail = body !== null && typeof body === 'object' ? (body as Record<string, unknown>).detail : null
+    throw new Error(typeof detail === 'string' ? detail : REGISTER_FALLBACK_MESSAGE)
+  }
+
+  if (response.status !== 201) throw new Error(REGISTER_FALLBACK_MESSAGE)
+
+  // A body that is not JSON becomes null, so it fails the shape check below.
+  const user: unknown = await response.json().catch(() => null)
+  if (!isRegisteredUser(user)) throw new Error(REGISTER_FALLBACK_MESSAGE)
+  return user
+}
+
+function isRegisteredUser(value: unknown): value is RegisteredUser {
+  if (value === null || typeof value !== 'object') return false
+  const user = value as Record<string, unknown>
+  return typeof user.id === 'number' && typeof user.email === 'string'
+}

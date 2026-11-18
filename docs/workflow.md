@@ -84,7 +84,7 @@ story into graded tasks, in sprint planning, on the board. A task file is one of
 | Who decides it | Spec Kit + the story's team | The team in sprint planning; written by its owner |
 | Graded | No | Yes |
 | Holds | Scenarios, data model, contract (`spec.md`, `plan.md`), agent steps (`tasks.md`) | One slice's specs and pass/fail criteria, and which `tasks.md` steps it covers |
-| Merged | First, its own PR with `Refs #<story>` | As the first commit of its task PR |
+| Merged | With the first task PR that uses it, after that task's `-base` commit (or in its own PR with `Refs #<story>`) | As the first commit of its task PR |
 
 ```mermaid
 flowchart LR
@@ -98,7 +98,7 @@ flowchart LR
 
 1. **Specify and plan the story** (`/speckit-specify` with the story issue, then `/speckit-plan`).
    Run `/speckit-tasks` too: its `tasks.md` is a checklist for `/speckit-implement`, never a
-   source of issues. Merge the spec PR.
+   source of issues.
 2. **Slice the story in sprint planning.** Read `spec.md` and `plan.md` together and agree on
    the graded tasks: 2+ hours, one owner, observable behavior, fits in 2-3 days. Each owner
    creates the thin Task issue on the board, which claims the ID.
