@@ -108,6 +108,41 @@ The React + TypeScript frontend lives in `frontend/`. See [the frontend README](
 
 ---
 
+## Scanner
+
+FridgeWatch includes a mobile barcode scanner to scan grocery items and track inventory expiration dates.
+
+### Opening the Scanner
+1. On the inventory list, tap **Add item**.
+2. A choice appears with two options:
+   - **Scan barcode**: Opens the camera scanner to continuously scan grocery items.
+   - **Enter manually**: Opens the food entry form to type in item details directly.
+3. When selecting **Scan barcode** (or navigating directly to `/scan`), grant camera permissions when prompted by your browser to start continuous scanning.
+
+### Testing on a Mobile Phone (HTTPS Tunnel)
+Mobile browsers (such as Safari on iOS) require a secure HTTPS connection to access camera hardware:
+1. Start your local frontend development server on port 5173 (`npm run dev` in `frontend/`).
+2. In a separate terminal, expose port 5173 over an HTTPS tunnel:
+   ```bash
+   ssh -p 443 -R 0:localhost:5173 a.pinggy.io
+   ```
+3. Open the generated `https://...` link on your phone (or scan the terminal QR code) and select **Add item** → **Scan barcode** (or navigate to `/scan`) to test with your physical device camera.
+   - *Tip*: If the terminal QR code is not visible or distorted, open the `https://...` link in Google Chrome on your computer, right-click anywhere on the page, and select **Create QR Code for this page** (located directly under "Cast...") to scan it from your phone screen.
+
+### Manual Barcode Fallback
+If camera access is denied, unsupported, or unavailable:
+- Use the **Manual Barcode Fallback** form located directly on the scanner screen.
+- Type in the numeric barcode (e.g., UPC or EAN digits) and tap **Submit** to look up and add the item.
+- You can also tap **Add item manually** in the session list to add an unbarcoded grocery item.
+
+### Unknown or Missing Products
+When a scanned barcode does not match an item in the database:
+- The item is still added to your session list with its barcode preserved.
+- The item name field will appear blank and focused so you can type the product name directly.
+- Tapping **Review** passes the item forward so you can confirm or edit details before saving to your inventory.
+
+---
+
 ## Contributors
 - **Rin Kaur**
 - **Andrew Li**
