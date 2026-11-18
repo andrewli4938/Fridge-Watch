@@ -51,7 +51,7 @@ Name
 Job
 1.
 riz
-Database migration: add the new fields from CONTRACT.md (food_type, barcode, and quantity if the contract stores it) as columns on the food_items table, and create the products cache table (barcode, name, brand, food_type, fetched_at); existing rows keep their data and get empty values for the new columns, GET /products/{barcode} (Open Food Facts lookup + cache for future same items), POST /items/batch
+Database migration: add the new fields from api-contract.md (food_type, barcode, and quantity if the contract stores it) as columns on the food_items table, and create the products cache table (barcode, name, brand, food_type, fetched_at); existing rows keep their data and get empty values for the new columns, GET /products/{barcode} (Open Food Facts lookup + cache for future same items), POST /items/batch
 2.
 Jennifer
 backend/expiration.py with the effective-date rules and food type default table (a Python dictionary kept in expiration.py, not in the database and not sent through the API: each food type from CONTRACT.md with a fridge, a freezer, and an after-opening number of days), plus unit tests; mark-as-opened endpoint that reruns the rules (PATCH /items/{id}); replace the dummy date.nop

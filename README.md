@@ -54,7 +54,7 @@ Ensure `DATABASE_URL` matches your PostgreSQL credentials (user and password):
 DATABASE_URL=postgresql+psycopg2://fridge:fridge@localhost:5432/fridgewatch
 ```
 
-> **Note:** SQLAlchemy automatically creates the database tables (`users`, `food_items`) and seeds a default test user when the FastAPI backend starts up.
+> **Note:** When the FastAPI backend starts, it creates missing tables, applies the versioned schema update, and seeds a default test user. Existing `food_items` are preserved; new `food_type` and `barcode` columns start as `NULL` for existing rows.
 
 ---
 
@@ -99,6 +99,17 @@ npm run dev
 ```
 
 - **App URL:** `http://localhost:5173`
+
+---
+
+## Barcode Product Lookup and Batch Items
+
+The backend provides two endpoints for barcode scanning:
+
+- `GET /products/{barcode}` looks up a product in Open Food Facts and caches successful results. It returns `404` when the barcode is not found. `food_type` may be `null`.
+- `POST /items/batch` accepts a list of items like `POST /items`. Each item can include an optional `quantity` (default `1`); the backend saves that many separate food item rows. Quantity is not stored on the rows.
+
+The request and response fields are defined in the [API contract](docs/api-contract.md). You can try the endpoints at `http://localhost:8000/docs` while the backend is running.
 
 ---
 
