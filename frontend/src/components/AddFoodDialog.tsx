@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 
 import { Button } from '@/components/ui/Button'
-import type { FoodCategory, NewFoodItem } from '@/types/foodItem'
+import type { FoodCategory, FoodType, NewFoodItem } from '@/types/foodItem'
 
 interface AddFoodDialogProps {
   onClose: () => void
@@ -11,6 +11,7 @@ interface AddFoodDialogProps {
 export function AddFoodDialog({ onClose, onSubmit }: AddFoodDialogProps) {
   const [name, setName] = useState('')
   const [category, setCategory] = useState<FoodCategory>('unknown')
+  const [foodType, setFoodType] = useState<FoodType | ''>('')
   const [printedExpirationDate, setPrintedExpirationDate] = useState('')
   const [openedDate, setOpenedDate] = useState('')
   const [shelfLifeDays, setShelfLifeDays] = useState('')
@@ -27,6 +28,8 @@ export function AddFoodDialog({ onClose, onSubmit }: AddFoodDialogProps) {
       await onSubmit({
         name: trimmedName,
         category,
+        food_type: foodType || null,
+        barcode: null,
         printed_expiration_date: printedExpirationDate || null,
         opened_date: openedDate || null,
         shelf_life_days: shelfLifeDays ? Number(shelfLifeDays) : null,
@@ -43,7 +46,7 @@ export function AddFoodDialog({ onClose, onSubmit }: AddFoodDialogProps) {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-5 py-8" onMouseDown={(event) => {
       if (event.target === event.currentTarget) onClose()
     }}>
-      <section role="dialog" aria-modal="true" aria-labelledby="add-food-title" className="w-full max-w-md rounded-xl border bg-card p-6 shadow-xl">
+      <section role="dialog" aria-modal="true" aria-labelledby="add-food-title" className="max-h-full w-full max-w-md overflow-y-auto rounded-xl border bg-card p-6 shadow-xl">
         <h2 id="add-food-title" className="text-xl font-semibold">Add food</h2>
         <p className="mt-1 text-sm text-muted-foreground">Add food details to your inventory.</p>
         <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
@@ -66,6 +69,21 @@ export function AddFoodDialog({ onClose, onSubmit }: AddFoodDialogProps) {
               <option value="unknown">Unknown</option>
               <option value="fridge">Fridge</option>
               <option value="freezer">Freezer</option>
+            </select>
+          </div>
+          <div className="space-y-2">
+            <label htmlFor="food-type" className="text-sm font-medium">Food type <span className="text-muted-foreground">(optional)</span></label>
+            <select id="food-type" value={foodType} onChange={(event) => setFoodType(event.target.value as FoodType | '')} className="h-10 w-full rounded-lg border bg-background px-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+              <option value="">Unspecified</option>
+              <option value="dairy">Dairy</option>
+              <option value="eggs">Eggs</option>
+              <option value="meat">Meat</option>
+              <option value="seafood">Seafood</option>
+              <option value="produce">Produce</option>
+              <option value="leftovers">Leftovers</option>
+              <option value="bread">Bread</option>
+              <option value="drinks">Drinks</option>
+              <option value="other">Other</option>
             </select>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">

@@ -18,7 +18,7 @@ export function InventoryRow({ item, renderItemAction }: InventoryRowProps) {
     { label: 'Printed expiration date', value: formatDate(item.printed_expiration_date) },
     { label: 'Opened date', value: formatDate(item.opened_date) },
     { label: 'Shelf life', value: item.shelf_life_days == null ? 'Not set' : `${item.shelf_life_days} ${item.shelf_life_days === 1 ? 'day' : 'days'}` },
-    { label: 'Effective expiration date', value: formatDate(item.effective_expiration_date) },
+    { label: 'Effective expiration date', value: item.effective_expiration_date ? formatDate(item.effective_expiration_date) : 'No date' },
   ]
 
   return (
@@ -38,7 +38,7 @@ export function InventoryRow({ item, renderItemAction }: InventoryRowProps) {
           <StatusBadge status={item.status} />
         </th>
         <td className={`px-4 py-5 text-right text-xs tabular-nums sm:px-6 sm:text-base ${item.status === 'expired' ? 'text-red-800' : item.status === 'expiring_soon' ? 'text-amber-900' : 'text-muted-foreground'}`}>
-          {item.effective_expiration_date ? <time dateTime={item.effective_expiration_date}>{formatDate(item.effective_expiration_date)}</time> : 'Not set'}
+          {item.effective_expiration_date ? <time dateTime={item.effective_expiration_date}>{formatDate(item.effective_expiration_date)}</time> : 'No date'}
         </td>
         {renderItemAction && <td className="pr-3">{renderItemAction(item)}</td>}
       </tr>

@@ -22,6 +22,7 @@ Serves US-9 (Scan multiple products), tracked by issue #78. Offer Enter manually
 - Preview mode keeps its existing local manual-entry behavior and allows opening the existing scanner; do not fabricate product lookup results or backend expiration calculations.
 - Implementation files: frontend/src/pages/InventoryList.tsx, frontend/src/components/AddFoodDialog.tsx, frontend/src/components/AddFoodChoiceDialog.tsx (new), frontend/src/types/foodItem.ts. Update frontend/src/App.tsx or frontend/src/api.ts only if needed to preserve the existing creation flow. Update README.md with entry instructions.
 - Automated test files: frontend/src/App.test.tsx, frontend/src/pages/InventoryList.test.tsx (new if absent), frontend/src/components/AddFoodDialog.test.tsx (new if absent). Mock camera/product services as needed while exercising navigation to the actual scanner component.
+- Also update frontend/src/components/InventoryRow.tsx to use the contract's No date label for a missing effective date; current main still displays Not set.
 
 ## Requirements
 - Match docs/api-contract.md; no endpoint, database, or contract changes.
