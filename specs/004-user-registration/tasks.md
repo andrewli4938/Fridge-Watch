@@ -139,8 +139,8 @@ description: "Task list for User Registration (US-1-T-9)"
 
 - [X] T020 Run `pytest backend/tests -v`; every existing test still passes alongside the new ones.
 - [X] T021 Run `cd frontend && npm run lint && npm run typecheck && npm test && npm run build`; all clean.
-- [ ] T022 Walk through the manual and curl checks in `specs/004-user-registration/quickstart.md` against a running backend and frontend, including the `$argon2id$` SQL check.
-- [ ] T023 [P] Confirm every acceptance criterion in `docs/tasks/sprint-2/US-1-T-9.md` (AC1–AC10) is covered by a test name containing it, and open the PR from `task/US-1-T-9` with `Closes #71`, noting the `pwdlib[argon2]` approval.
+- [X] T022 Walk through the manual and curl checks in `specs/004-user-registration/quickstart.md` against a running backend and frontend, including the `$argon2id$` SQL check.
+- [X] T023 [P] Confirm every acceptance criterion in `docs/tasks/sprint-2/US-1-T-9.md` (AC1–AC10) is covered by a test name containing it, and open the PR from `task/US-1-T-9` with `Closes #71`, noting the `pwdlib[argon2]` approval.
 
 ---
 
