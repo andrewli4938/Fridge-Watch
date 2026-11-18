@@ -22,3 +22,15 @@ class FoodItem(Base):
     opened_date = Column(Date, nullable=True)
     shelf_life_days = Column(Integer, nullable=True)
     created_at = Column(DateTime, nullable=False, server_default=func.now())
+    food_type = Column(String, nullable=True)
+    barcode = Column(String, nullable=True)
+
+
+class Product(Base):
+    __tablename__ = "products"
+
+    barcode = Column(String, primary_key=True)
+    name = Column(String, nullable=False)
+    brand = Column(String, nullable=True)
+    food_type = Column(String, nullable=True)
+    fetched_at = Column(DateTime, nullable=False, server_default=func.now())

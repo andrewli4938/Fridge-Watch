@@ -2,27 +2,38 @@ from datetime import date
 
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
-from pydantic import BaseModel
 
 from backend.auth import get_current_user_id
 from backend.database import Base, engine, SessionLocal, get_db
+from backend.expiration import calculate_effective_expiration_date, calculate_status
+from backend.migrations import run_migrations
+from backend.product_lookup import ProductLookupError, fetch_open_food_facts_product
 import backend.models  # noqa: F401 — ensures models are registered
-from backend.models import FoodItem, User
+from backend.models import FoodItem, Product, User
 
 
 class ItemCreate(BaseModel):
     name: str
     category: str = "unknown"
+    food_type: str | None = None
+    barcode: str | None = None
     printed_expiration_date: date | None = None
     opened_date: date | None = None
     shelf_life_days: int | None = None
+
+
+class BatchItemCreate(ItemCreate):
+    quantity: int = Field(default=1, ge=1)
 
 
 class ItemResponse(BaseModel):
     id: int
     name: str
     category: str
+    food_type: str | None
+    barcode: str | None
     printed_expiration_date: date | None
     opened_date: date | None
     shelf_life_days: int | None
@@ -31,7 +42,41 @@ class ItemResponse(BaseModel):
 
     model_config = {"from_attributes": True}
 
+
+class ProductResponse(BaseModel):
+    barcode: str
+    name: str
+    food_type: str | None
+
+
+def _to_item_response(item: FoodItem) -> ItemResponse:
+    effective_date = calculate_effective_expiration_date(item)
+    return ItemResponse(
+        id=item.id,
+        name=item.name,
+        category=item.category,
+        food_type=item.food_type,
+        barcode=item.barcode,
+        printed_expiration_date=item.printed_expiration_date,
+        opened_date=item.opened_date,
+        shelf_life_days=item.shelf_life_days,
+        effective_expiration_date=effective_date,
+        status=calculate_status(effective_expiration_date=effective_date),
+    )
+
+
+def _to_product_response(product: Product) -> ProductResponse:
+    name = product.name
+    if product.brand and not name.casefold().startswith(product.brand.casefold()):
+        name = f"{product.brand} {name}"
+    return ProductResponse(
+        barcode=product.barcode,
+        name=name,
+        food_type=product.food_type,
+    )
+
 Base.metadata.create_all(bind=engine)
+run_migrations(engine)
 app = FastAPI()
 
 app.add_middleware(
@@ -65,6 +110,8 @@ def create_item(
         user_id=user_id,
         name=item.name,
         category=item.category,
+        food_type=item.food_type,
+        barcode=item.barcode,
         printed_expiration_date=item.printed_expiration_date,
         opened_date=item.opened_date,
         shelf_life_days=item.shelf_life_days,
@@ -72,16 +119,64 @@ def create_item(
     db.add(new_item)
     db.commit()
     db.refresh(new_item)
-    return ItemResponse(
-        id=new_item.id,
-        name=new_item.name,
-        category=new_item.category,
-        printed_expiration_date=new_item.printed_expiration_date,
-        opened_date=new_item.opened_date,
-        shelf_life_days=new_item.shelf_life_days,
-        effective_expiration_date=None,
-        status="unknown",
-    )
+    return _to_item_response(new_item)
+
+
+@app.post("/items/batch", response_model=list[ItemResponse], status_code=201)
+def create_items_batch(
+    items: list[BatchItemCreate],
+    user_id: int = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+) -> list[ItemResponse]:
+    new_items = [
+        FoodItem(
+            user_id=user_id,
+            name=item.name,
+            category=item.category,
+            food_type=item.food_type,
+            barcode=item.barcode,
+            printed_expiration_date=item.printed_expiration_date,
+            opened_date=item.opened_date,
+            shelf_life_days=item.shelf_life_days,
+        )
+        for item in items
+        for _ in range(item.quantity)
+    ]
+    db.add_all(new_items)
+    db.commit()
+    for new_item in new_items:
+        db.refresh(new_item)
+    return [_to_item_response(item) for item in new_items]
+
+
+@app.get("/products/{barcode}", response_model=ProductResponse)
+def get_product(
+    barcode: str,
+    db: Session = Depends(get_db),
+) -> ProductResponse:
+    cached_product = db.query(Product).filter(Product.barcode == barcode).first()
+    if cached_product:
+        return _to_product_response(cached_product)
+
+    try:
+        product_data = fetch_open_food_facts_product(barcode)
+    except ProductLookupError as error:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Product lookup service is unavailable",
+        ) from error
+
+    if product_data is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Product not found",
+        )
+
+    product = Product(barcode=barcode, **product_data)
+    db.add(product)
+    db.commit()
+    db.refresh(product)
+    return _to_product_response(product)
 
 
 @app.get("/items", response_model=list[ItemResponse])
@@ -89,29 +184,8 @@ def get_items(
     user_id: int = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ) -> list[ItemResponse]:
-    # Try importing expiration calculation logic if available; fallback to "unknown"
-    try:
-        from backend.expiration import calculate_effective_expiration_date, calculate_status
-    except ImportError:
-        def calculate_status(_item):
-            return "unknown"
-        def calculate_effective_expiration_date(_item):
-            return None
-
     items = db.query(FoodItem).filter(FoodItem.user_id == user_id).all()
-    return [
-        ItemResponse(
-            id=item.id,
-            name=item.name,
-            category=item.category,
-            printed_expiration_date=item.printed_expiration_date,
-            opened_date=item.opened_date,
-            shelf_life_days=item.shelf_life_days,
-            effective_expiration_date=calculate_effective_expiration_date(item),
-            status=calculate_status(item),
-        )
-        for item in items
-    ]
+    return [_to_item_response(item) for item in items]
 
 
 @app.delete("/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
