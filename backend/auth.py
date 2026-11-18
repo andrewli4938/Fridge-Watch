@@ -1,5 +1,8 @@
+import os
 import re
+from datetime import datetime, timedelta, timezone
 
+import jwt
 from pwdlib import PasswordHash
 
 # Registration rules and messages, copied from docs/api-contract.md (Auth -> POST /auth/register).
@@ -33,6 +36,27 @@ def validate_registration(email: str, password: str) -> str | None:
 
 def hash_password(password: str) -> str:
     return password_hasher.hash(password)
+
+
+# Login rules, copied from docs/api-contract.md (Auth -> POST /auth/login and The token).
+INCORRECT_LOGIN_MESSAGE = "Incorrect email or password."
+ACCESS_TOKEN_LIFETIME = timedelta(hours=24)
+TOKEN_ALGORITHM = "HS256"
+
+# Checked against when the email has no account, so an unknown email takes as long as a wrong password.
+DUMMY_PASSWORD_HASH = hash_password("not-a-real-password")
+
+
+def verify_password(password: str, password_hash: str) -> bool:
+    return password_hasher.verify(password, password_hash)
+
+
+def create_access_token(user_id: int) -> str:
+    secret_key = os.getenv("SECRET_KEY")
+    if not secret_key:
+        raise RuntimeError("SECRET_KEY environment variable is not set.")
+    expires_at = datetime.now(timezone.utc) + ACCESS_TOKEN_LIFETIME
+    return jwt.encode({"sub": str(user_id), "exp": expires_at}, secret_key, algorithm=TOKEN_ALGORITHM)
 
 
 # Andrew: replace the body of get_current_user_id() with real JWT logic when login is ready.
