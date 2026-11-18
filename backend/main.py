@@ -28,6 +28,11 @@ class BatchItemCreate(ItemCreate):
     quantity: int = Field(default=1, ge=1)
 
 
+class ItemPatch(BaseModel):
+    opened_date: date
+    shelf_life_days: int | None = None
+
+
 class ItemResponse(BaseModel):
     id: int
     name: str
@@ -186,6 +191,33 @@ def get_items(
 ) -> list[ItemResponse]:
     items = db.query(FoodItem).filter(FoodItem.user_id == user_id).all()
     return [_to_item_response(item) for item in items]
+
+
+@app.patch("/items/{item_id}", response_model=ItemResponse)
+def patch_item(
+    item_id: int,
+    payload: ItemPatch,
+    user_id: int = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+) -> ItemResponse:
+    item = (
+        db.query(FoodItem)
+        .filter(FoodItem.id == item_id, FoodItem.user_id == user_id)
+        .first()
+    )
+    if not item:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Item not found",
+        )
+
+    item.opened_date = payload.opened_date
+    if payload.shelf_life_days is not None:
+        item.shelf_life_days = payload.shelf_life_days
+
+    db.commit()
+    db.refresh(item)
+    return _to_item_response(item)
 
 
 @app.delete("/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
