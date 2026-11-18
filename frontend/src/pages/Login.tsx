@@ -4,11 +4,14 @@ import { Button } from '@/components/ui/Button'
 
 interface LoginProps {
   onSubmit: (email: string, password: string) => Promise<void>
+  onCreateAccount: () => void
   error?: string | null
+  notice?: string | null
+  initialEmail?: string
 }
 
-export function Login({ onSubmit, error = null }: LoginProps) {
-  const [email, setEmail] = useState('')
+export function Login({ onSubmit, onCreateAccount, error = null, notice = null, initialEmail = '' }: LoginProps) {
+  const [email, setEmail] = useState(initialEmail)
   const [password, setPassword] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
@@ -35,6 +38,10 @@ export function Login({ onSubmit, error = null }: LoginProps) {
           <h1 id="login-heading" className="text-3xl font-semibold tracking-tight">Welcome back</h1>
           <p className="mt-2 text-sm text-muted-foreground">Sign in to see what’s in your refrigerator.</p>
         </div>
+
+        {notice && (
+          <p role="status" className="mb-5 rounded-lg border bg-muted px-3 py-2 text-sm">{notice}</p>
+        )}
 
         <form className="space-y-5" onSubmit={handleSubmit}>
           <div className="space-y-2">
@@ -75,6 +82,10 @@ export function Login({ onSubmit, error = null }: LoginProps) {
             {isSubmitting ? 'Signing in…' : 'Sign in'}
           </Button>
         </form>
+
+        <Button type="button" variant="link" className="mt-4 w-full text-sm" onClick={onCreateAccount}>
+          Create an account
+        </Button>
       </section>
     </main>
   )
