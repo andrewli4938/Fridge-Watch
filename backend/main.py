@@ -3,9 +3,16 @@ from datetime import date
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from backend.auth import get_current_user_id
+from backend.auth import (
+    DUPLICATE_EMAIL_MESSAGE,
+    get_current_user_id,
+    hash_password,
+    normalize_email,
+    validate_registration,
+)
 from backend.database import Base, engine, SessionLocal, get_db
 from backend.expiration import calculate_effective_expiration_date, calculate_status
 from backend.migrations import run_migrations
@@ -52,6 +59,17 @@ class ProductResponse(BaseModel):
     barcode: str
     name: str
     food_type: str | None
+
+
+# No Field constraints here: bad input must get the contract's 400 message, not FastAPI's 422.
+class RegisterRequest(BaseModel):
+    email: str
+    password: str
+
+
+class RegisterResponse(BaseModel):
+    id: int
+    email: str
 
 
 def _to_item_response(item: FoodItem) -> ItemResponse:
@@ -103,6 +121,33 @@ db.close()
 @app.get("/")
 async def root() -> dict[str, str]:
     return {"message": "Hello World!"}
+
+
+def _find_user_by_email(db: Session, email: str) -> User | None:
+    return db.query(User).filter(User.email == email).first()
+
+
+@app.post("/auth/register", response_model=RegisterResponse, status_code=201)
+def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> RegisterResponse:
+    email = normalize_email(payload.email)
+    message = validate_registration(email, payload.password)
+    if message:
+        raise HTTPException(status_code=400, detail=message)
+
+    # Emails are stored lowercased, so this exact match also catches other letter cases.
+    if _find_user_by_email(db, email):
+        raise HTTPException(status_code=409, detail=DUPLICATE_EMAIL_MESSAGE)
+
+    user = User(email=email, password_hash=hash_password(payload.password))
+    db.add(user)
+    try:
+        db.commit()
+    except IntegrityError:
+        # Two requests for the same email at once: the unique constraint lets only one through.
+        db.rollback()
+        raise HTTPException(status_code=409, detail=DUPLICATE_EMAIL_MESSAGE)
+    db.refresh(user)
+    return RegisterResponse(id=user.id, email=user.email)
 
 
 @app.post("/items", response_model=ItemResponse, status_code=201)
