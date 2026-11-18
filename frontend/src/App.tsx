@@ -4,7 +4,8 @@ import { DeleteButton } from '@/components/DeleteButton'
 import { LogoutButton } from '@/components/LogoutButton'
 import { InventoryList } from '@/pages/InventoryList'
 import { Login } from '@/pages/Login'
-import { createItem, fetchItems } from '@/api'
+import { Register } from '@/pages/Register'
+import { createItem, fetchItems, registerUser } from '@/api'
 import { previewItems } from '@/data/previewItems'
 import type { FoodItem, NewFoodItem } from '@/types/foodItem'
 
@@ -16,6 +17,10 @@ export function App() {
   const [isLoading, setIsLoading] = useState(!isPreview)
   const [error, setError] = useState<string | null>(null)
   const [requestNumber, setRequestNumber] = useState(0)
+  // Which logged-out screen to show, and what to carry back to login after registering.
+  const [view, setView] = useState<'login' | 'register'>('login')
+  const [notice, setNotice] = useState<string | null>(null)
+  const [prefillEmail, setPrefillEmail] = useState('')
 
   useEffect(() => {
     if (!isLoggedIn || isPreview) return
@@ -35,12 +40,35 @@ export function App() {
     return () => controller.abort()
   }, [isLoggedIn, requestNumber])
 
+  if (!isLoggedIn && view === 'register') {
+    return (
+      <Register
+        onSubmit={async (email, password) => {
+          // Registering does not sign the user in; they sign in on the login page next.
+          const user = await registerUser(email, password)
+          setPrefillEmail(user.email)
+          setNotice('Account created. Sign in to continue.')
+          setView('login')
+        }}
+        onBackToLogin={() => setView('login')}
+      />
+    )
+  }
+
   if (!isLoggedIn) {
     return (
       <Login
+        // A new key remounts Login so its email field starts from the new prefillEmail.
+        key={prefillEmail}
         onSubmit={async () => {
           setIsLoggedIn(true)
         }}
+        onCreateAccount={() => {
+          setNotice(null)
+          setView('register')
+        }}
+        notice={notice}
+        initialEmail={prefillEmail}
       />
     )
   }
