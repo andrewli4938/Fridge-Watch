@@ -18,7 +18,7 @@ Relationships: one user owns many `food_items` (`food_items.user_id`). Not used 
 | # | Rule | On failure |
 |---|---|---|
 | 1 | `email = email.strip().lower()` | (always applied, never fails) |
-| 2 | Email matches `^[^@\s]+@[^@\s]+\.[^@\s]+$` | `400` "Enter a valid email address." |
+| 2 | Email matches `^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$` | `400` "Enter a valid email address." |
 | 3 | `len(password) >= 8` (password not trimmed) | `400` "Password must be at least 8 characters." |
 | 4 | No user with this normalized email | `409` "An account with this email already exists." |
 

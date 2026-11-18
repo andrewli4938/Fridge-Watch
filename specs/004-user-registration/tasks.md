@@ -56,7 +56,7 @@ description: "Task list for User Registration (US-1-T-9)"
   - `test_US_1_T_9_hash_password_is_not_the_password`: `hash_password("password123")` is a `str`, starts with `"$argon2id$"`, is not equal to and does not contain `"password123"`.
   - `test_US_1_T_9_hash_password_is_salted`: two hashes of `"password123"` differ.
 - [X] T003 Implement in `backend/auth.py` (makes T002 pass):
-  - Constants `EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")`, `MIN_PASSWORD_LENGTH = 8`, `INVALID_EMAIL_MESSAGE`, `SHORT_PASSWORD_MESSAGE`, `DUPLICATE_EMAIL_MESSAGE` holding the exact strings above.
+  - Constants `EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$")`, `MIN_PASSWORD_LENGTH = 8`, `INVALID_EMAIL_MESSAGE`, `SHORT_PASSWORD_MESSAGE`, `DUPLICATE_EMAIL_MESSAGE` holding the exact strings above.
   - `normalize_email(email: str) -> str`: `email.strip().lower()`.
   - `validate_registration(email: str, password: str) -> str | None`: takes an already-normalized email; returns the email message if `EMAIL_PATTERN.fullmatch(email)` fails, else the password message if `len(password) < MIN_PASSWORD_LENGTH`, else `None`. Never trims the password.
   - `hash_password(password: str) -> str`: one module-level `PasswordHash.recommended()` from `pwdlib`; return `.hash(password)`.

@@ -58,9 +58,10 @@ export function App() {
   if (!isLoggedIn) {
     return (
       <Login
-        // A new key remounts Login so its email field starts from the new prefillEmail.
-        key={prefillEmail}
         onSubmit={async () => {
+          // The "Account created" notice is only for the sign-in right after registering.
+          setNotice(null)
+          setPrefillEmail('')
           setIsLoggedIn(true)
         }}
         onCreateAccount={() => {

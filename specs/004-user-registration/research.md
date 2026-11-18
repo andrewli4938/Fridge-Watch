@@ -18,10 +18,12 @@ made while planning.
 
 ## 2. Email format check
 
-- **Decision**: A plain function using the regex `^[^@\s]+@[^@\s]+\.[^@\s]+$` on the trimmed,
+- **Decision**: A plain function using the regex `^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$` on the trimmed,
   lowercased email.
 - **Rationale**: Matches the contract's "`name@domain.tld` form" and nothing more. Short enough to
-  explain in one sentence. Rejects `sam`, `sam@`, `sam@example`, `sam@example.`, `a b@c.d`.
+  explain in one sentence. Rejects `sam`, `sam@`, `sam@example`, `sam@example.`, `a b@c.d`, and
+  domains with leading, trailing or doubled dots (`sam@.example.com`, `sam@example..com`,
+  `sam@example.com.`), a gap found in code review.
 - **Alternatives considered**: Pydantic `EmailStr` (needs the `email-validator` package, and its
   failures return `422`, not the contract's `400` with our exact message); a full RFC 5322 regex
   (unreadable, not needed).

@@ -106,7 +106,8 @@ export async function registerUser(email: string, password: string): Promise<Reg
 
   if (response.status !== 201) throw new Error(REGISTER_FALLBACK_MESSAGE)
 
-  const user: unknown = await response.json()
+  // A body that is not JSON becomes null, so it fails the shape check below.
+  const user: unknown = await response.json().catch(() => null)
   if (!isRegisteredUser(user)) throw new Error(REGISTER_FALLBACK_MESSAGE)
   return user
 }

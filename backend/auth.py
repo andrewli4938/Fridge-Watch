@@ -3,7 +3,9 @@ import re
 from pwdlib import PasswordHash
 
 # Registration rules and messages, copied from docs/api-contract.md (Auth -> POST /auth/register).
-EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+# name@domain.tld: the domain is dot-separated parts, none of them empty, so no
+# leading, trailing or doubled dots.
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$")
 MIN_PASSWORD_LENGTH = 8
 INVALID_EMAIL_MESSAGE = "Enter a valid email address."
 SHORT_PASSWORD_MESSAGE = "Password must be at least 8 characters."

@@ -16,10 +16,26 @@ def test_US_1_T_9_validate_registration_accepts_valid_input() -> None:
 
 @pytest.mark.parametrize(
     "email",
-    ["", "sam", "sam@", "sam@example", "sam@example.", "a b@c.d", "@example.com"],
+    [
+        "",
+        "sam",
+        "sam@",
+        "sam@example",
+        "sam@example.",
+        "a b@c.d",
+        "@example.com",
+        "sam@example..com",
+        "sam@example.com.",
+        "sam@.example.com",
+    ],
 )
 def test_US_1_T_9_validate_registration_rejects_malformed_emails(email: str) -> None:
     assert validate_registration(email, "password123") == INVALID_EMAIL
+
+
+@pytest.mark.parametrize("email", ["sam@example.com", "sam.lee+fridge@mail.example.co.uk", "a@b.co"])
+def test_US_1_T_9_validate_registration_accepts_multi_part_domains(email: str) -> None:
+    assert validate_registration(email, "password123") is None
 
 
 def test_US_1_T_9_validate_registration_password_length_boundary() -> None:

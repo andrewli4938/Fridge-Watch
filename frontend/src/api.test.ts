@@ -46,4 +46,15 @@ describe('registerUser (US-1-T-9)', () => {
       await expect(registerUser('sam@example.com', 'password123')).rejects.toThrow(FALLBACK)
     }
   })
+
+  it('US-1-T-9 AC9 registerUser throws the fallback when a 201 body is not JSON', async () => {
+    // e.g. a proxy answering 201 with an empty or HTML body
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => { throw new SyntaxError('Unexpected end of JSON input') },
+    } as unknown as Response)
+
+    await expect(registerUser('sam@example.com', 'password123')).rejects.toThrow(FALLBACK)
+  })
 })
