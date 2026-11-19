@@ -137,7 +137,7 @@ description: "Task list for User Login (US-1-T-10)"
 ## Phase 5: Polish & verification
 
 - [X] T016 Run the full checks from the repo root: `.venv/bin/python -m pytest backend/tests -v` and `cd frontend && npm run lint && npm run typecheck && npm run test && npm run build`. Fix anything that fails without weakening a test.
-- [ ] T017 Walk through `specs/005-user-login/quickstart.md` "Manual check" steps 1–7 against the running app and note the result in the PR. _(API steps checked with curl on 2026-11-18; browser steps 1–7 still to do by hand.)_
+- [X] T017 Walk through `specs/005-user-login/quickstart.md` "Manual check" steps 1–7 against the running app and note the result in the PR. _(Checked by hand in the browser on 2026-11-18.)_
 - [X] T018 Confirm each AC1–AC10 above has at least one test whose name starts with `US-1-T-10` / `US_1_T_10`, and that each such test fails with the implementation removed (constitution III, AGENTS.md rule 4).
 
 ---
