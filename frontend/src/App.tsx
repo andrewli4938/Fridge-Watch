@@ -6,13 +6,15 @@ import { LogoutButton } from '@/components/LogoutButton'
 import { InventoryList } from '@/pages/InventoryList'
 import { Login } from '@/pages/Login'
 import { Register } from '@/pages/Register'
-import { createItem, fetchItems, registerUser } from '@/api'
+import { createItem, fetchItems, loginUser, registerUser } from '@/api'
 import { previewItems } from '@/data/previewItems'
 import type { FoodItem, NewFoodItem } from '@/types/foodItem'
 
 export function App() {
   const isPreview = import.meta.env.DEV && !import.meta.env.VITE_API_URL
   const [isLoggedIn, setIsLoggedIn] = useState(false)
+  // The access token from sign-in, kept in memory only (a reload signs the user out).
+  const [token, setToken] = useState<string | null>(null)
   const [items, setItems] = useState<FoodItem[]>(isPreview ? previewItems : [])
   const [isLoading, setIsLoading] = useState(!isPreview)
   const [error, setError] = useState<string | null>(null)
@@ -26,7 +28,7 @@ export function App() {
     if (!isLoggedIn || isPreview) return
     const controller = new AbortController()
 
-    fetchItems({ signal: controller.signal })
+    fetchItems({ signal: controller.signal, token: token ?? undefined })
       .then(setItems)
       .catch((cause: unknown) => {
         if (!controller.signal.aborted) {
@@ -38,7 +40,7 @@ export function App() {
       })
 
     return () => controller.abort()
-  }, [isLoggedIn, isPreview, requestNumber])
+  }, [isLoggedIn, isPreview, requestNumber, token])
 
   if (!isLoggedIn && view === 'register') {
     return (
@@ -58,7 +60,10 @@ export function App() {
   if (!isLoggedIn) {
     return (
       <Login
-        onSubmit={async () => {
+        onSubmit={async (email, password) => {
+          // Preview mode has no server, so it signs in without a token.
+          // A refused sign-in throws here, and Login shows the message.
+          if (!isPreview) setToken(await loginUser(email, password))
           // The "Account created" notice is only for the sign-in right after registering.
           setNotice(null)
           setPrefillEmail('')
@@ -79,7 +84,12 @@ export function App() {
       <header className="border-b bg-card/50">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-5 py-3 sm:px-8">
           <span className="text-sm font-semibold tracking-tight">FridgeWatch</span>
-          <LogoutButton onLogout={() => setIsLoggedIn(false)} />
+          <LogoutButton
+            onLogout={() => {
+              setIsLoggedIn(false)
+              setToken(null)
+            }}
+          />
         </div>
       </header>
       <InventoryList
@@ -98,7 +108,7 @@ export function App() {
             return
           }
 
-          const createdItem = await createItem(newItem)
+          const createdItem = await createItem(newItem, { token: token ?? undefined })
           setItems((currentItems) => [...currentItems, createdItem])
         }}
         isLoading={isLoading}
@@ -114,6 +124,7 @@ export function App() {
             {item.category !== 'freezer' && (
               <MarkAsOpenedButton
                 item={item}
+                token={token ?? undefined}
                 isPreview={isPreview}
                 onUpdated={(updated) => {
                   setItems((current) => current.map((existing) => existing.id === updated.id ? updated : existing))

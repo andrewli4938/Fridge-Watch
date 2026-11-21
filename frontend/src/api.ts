@@ -156,3 +156,36 @@ function isRegisteredUser(value: unknown): value is RegisteredUser {
   const user = value as Record<string, unknown>
   return typeof user.id === 'number' && typeof user.email === 'string'
 }
+
+const LOGIN_FALLBACK_MESSAGE = 'Could not sign in. Please try again.'
+
+export async function loginUser(email: string, password: string): Promise<string> {
+  const baseUrl = import.meta.env.VITE_API_URL?.replace(/\/+$/, '')
+  if (!baseUrl) throw new Error(LOGIN_FALLBACK_MESSAGE)
+
+  let response: Response
+  try {
+    response = await fetch(`${baseUrl}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    })
+  } catch {
+    // Network failure: the server could not be reached.
+    throw new Error(LOGIN_FALLBACK_MESSAGE)
+  }
+
+  // A body that is not JSON becomes null, so the checks below fall back to the generic message.
+  const body: unknown = await response.json().catch(() => null)
+  const fields = body !== null && typeof body === 'object' ? (body as Record<string, unknown>) : {}
+
+  // 401 carries the contract's "Incorrect email or password." message; show it as-is.
+  if (response.status === 401) {
+    throw new Error(typeof fields.detail === 'string' ? fields.detail : LOGIN_FALLBACK_MESSAGE)
+  }
+
+  if (response.status !== 200 || typeof fields.access_token !== 'string') {
+    throw new Error(LOGIN_FALLBACK_MESSAGE)
+  }
+  return fields.access_token
+}

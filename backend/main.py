@@ -7,11 +7,15 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backend.auth import (
+    DUMMY_PASSWORD_HASH,
     DUPLICATE_EMAIL_MESSAGE,
+    INCORRECT_LOGIN_MESSAGE,
+    create_access_token,
     get_current_user_id,
     hash_password,
     normalize_email,
     validate_registration,
+    verify_password,
 )
 from backend.database import Base, engine, SessionLocal, get_db
 from backend.expiration import calculate_effective_expiration_date, calculate_status
@@ -70,6 +74,16 @@ class RegisterRequest(BaseModel):
 class RegisterResponse(BaseModel):
     id: int
     email: str
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class LoginResponse(BaseModel):
+    access_token: str
+    token_type: str
 
 
 def _to_item_response(item: FoodItem) -> ItemResponse:
@@ -148,6 +162,18 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> Registe
         raise HTTPException(status_code=409, detail=DUPLICATE_EMAIL_MESSAGE)
     db.refresh(user)
     return RegisterResponse(id=user.id, email=user.email)
+
+
+@app.post("/auth/login", response_model=LoginResponse)
+def login(payload: LoginRequest, db: Session = Depends(get_db)) -> LoginResponse:
+    user = _find_user_by_email(db, normalize_email(payload.email))
+    if user is None:
+        # Still check a password, so an unknown email answers as slowly as a wrong password.
+        verify_password(payload.password, DUMMY_PASSWORD_HASH)
+        raise HTTPException(status_code=401, detail=INCORRECT_LOGIN_MESSAGE)
+    if not verify_password(payload.password, user.password_hash):
+        raise HTTPException(status_code=401, detail=INCORRECT_LOGIN_MESSAGE)
+    return LoginResponse(access_token=create_access_token(user.id), token_type="bearer")
 
 
 @app.post("/items", response_model=ItemResponse, status_code=201)
