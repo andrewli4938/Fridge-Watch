@@ -36,30 +36,30 @@ Same as `specs/006-review-scanned-rows/tasks.md`. Bar labels follow `contracts/b
 
 ## Phase 1: Foundational (pure helper)
 
-- [ ] T001 Failing tests in `frontend/src/lib/reviewRows.test.ts` for `applyToSelected`: changes only rows whose id is in the set (AC3); applies `food_type: null` (AC4); applies `opened_date` (AC5); returns rows unchanged for an empty set and an empty list (edge cases); unselected rows are the same objects
-- [ ] T002 Implement in `frontend/src/lib/reviewRows.ts`: `export type BulkChanges = Partial<Pick<ReviewRow, 'category' | 'food_type' | 'opened_date'>>` and `applyToSelected(rows, selectedIds: Set<string>, changes: BulkChanges): ReviewRow[]`
+- [X] T001 Failing tests in `frontend/src/lib/reviewRows.test.ts` for `applyToSelected`: changes only rows whose id is in the set (AC3); applies `food_type: null` (AC4); applies `opened_date` (AC5); returns rows unchanged for an empty set and an empty list (edge cases); unselected rows are the same objects
+- [X] T002 Implement in `frontend/src/lib/reviewRows.ts`: `export type BulkChanges = Partial<Pick<ReviewRow, 'category' | 'food_type' | 'opened_date'>>` and `applyToSelected(rows, selectedIds: Set<string>, changes: BulkChanges): ReviewRow[]`
 
 ---
 
 ## Phase 2: User Story 1 - Select rows (P1) 🎯 MVP
 
-- [ ] T003 [P] [US1] Failing tests in `frontend/src/pages/ReviewPage.test.tsx`: `it('US-7-T-3 AC1 shows the bulk bar with the count only while rows are selected')`, `it('US-7-T-3 AC2 Select all and Clear selection')`, `it('US-7-T-3 AC7 removing a selected row lowers the count')`
-- [ ] T004 [US1] Create `frontend/src/components/BulkActionBar.tsx` with props `selectedCount`, `onApply`, `onClear`; renders "<n> selected" and a "Clear selection" button (fields come in T007)
-- [ ] T005 [US1] In `frontend/src/pages/ReviewPage.tsx`: `selectedIds` state; first column with a "Select all" header checkbox (checked when every row is selected) and "Select row <n>" checkboxes; `toggleRow(id)`, `toggleAll()`; `removeRow` also drops the id; render `<BulkActionBar>` above the table when `selectedIds.size > 0`
+- [X] T003 [P] [US1] Failing tests in `frontend/src/pages/ReviewPage.test.tsx`: `it('US-7-T-3 AC1 shows the bulk bar with the count only while rows are selected')`, `it('US-7-T-3 AC2 Select all and Clear selection')`, `it('US-7-T-3 AC7 removing a selected row lowers the count')`
+- [X] T004 [US1] Create `frontend/src/components/BulkActionBar.tsx` with props `selectedCount`, `onApply`, `onClear`; renders "<n> selected" and a "Clear selection" button (fields come in T007)
+- [X] T005 [US1] In `frontend/src/pages/ReviewPage.tsx`: `selectedIds` state; first column with a "Select all" header checkbox (checked when every row is selected) and "Select row <n>" checkboxes; `toggleRow(id)`, `toggleAll()`; `removeRow` also drops the id; render `<BulkActionBar>` above the table when `selectedIds.size > 0`
 
 ---
 
 ## Phase 3: User Story 2 - Apply a value to every selected row (P1)
 
-- [ ] T006 [P] [US2] Failing tests in `frontend/src/pages/ReviewPage.test.tsx`: `it('US-7-T-3 AC3 applies a location to the selected rows only')`, `it('US-7-T-3 AC4 applies a food type, including None, to the selected rows only')`, `it('US-7-T-3 AC5 applies an opened date, clears No date, and keeps the rows selected')`, `it('US-7-T-3 AC6 each Apply is disabled until its field has a value')`, `it('US-7-T-3 AC8 Save all sends the bulk-applied values')`
-- [ ] T007 [US2] In `frontend/src/components/BulkActionBar.tsx`: "Set location" select (`''` "Choose…", fridge, freezer, unknown) + "Apply location"; "Set food type" select (`''` "Choose…", `none` "None", `FOOD_TYPES`) + "Apply food type" (`none` → `null`); "Set opened date" date input + "Apply opened date"; each Apply disabled while its value is `''`; values kept after Apply
-- [ ] T008 [US2] In `frontend/src/pages/ReviewPage.tsx`: `onApply={(changes) => setReviewRows((current) => applyToSelected(current, selectedIds, changes))}`
+- [X] T006 [P] [US2] Failing tests in `frontend/src/pages/ReviewPage.test.tsx`: `it('US-7-T-3 AC3 applies a location to the selected rows only')`, `it('US-7-T-3 AC4 applies a food type, including None, to the selected rows only')`, `it('US-7-T-3 AC5 applies an opened date, clears No date, and keeps the rows selected')`, `it('US-7-T-3 AC6 each Apply is disabled until its field has a value')`, `it('US-7-T-3 AC8 Save all sends the bulk-applied values')`
+- [X] T007 [US2] In `frontend/src/components/BulkActionBar.tsx`: "Set location" select (`''` "Choose…", fridge, freezer, unknown) + "Apply location"; "Set food type" select (`''` "Choose…", `none` "None", `FOOD_TYPES`) + "Apply food type" (`none` → `null`); "Set opened date" date input + "Apply opened date"; each Apply disabled while its value is `''`; values kept after Apply
+- [X] T008 [US2] In `frontend/src/pages/ReviewPage.tsx`: `onApply={(changes) => setReviewRows((current) => applyToSelected(current, selectedIds, changes))}`
 
 ---
 
 ## Phase 4: Polish
 
-- [ ] T009 Run `cd frontend && npm run test && npm run lint && npm run typecheck && npm run build`
+- [X] T009 Run `cd frontend && npm run test && npm run lint && npm run typecheck && npm run build`
 - [ ] T010 Manual browser check per `specs/008-bulk-edit-rows/quickstart.md`
 
 ---
