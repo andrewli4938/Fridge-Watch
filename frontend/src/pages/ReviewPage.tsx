@@ -1,8 +1,9 @@
 import { useState } from 'react'
 
+import { BulkActionBar } from '@/components/BulkActionBar'
 import { Button } from '@/components/ui/Button'
 import {
-  MAX_QUANTITY, hasBlankName, hasNoDate, isValidShelfLife, orderForReview, saveBlocker, toBatchItems, toReviewRows, type ReviewRow,
+  MAX_QUANTITY, applyToSelected, hasBlankName, hasNoDate, isValidShelfLife, orderForReview, saveBlocker, toBatchItems, toReviewRows, type ReviewRow,
 } from '@/lib/reviewRows'
 import type { HandoffRow } from '@/pages/ScannerPage'
 import { FOOD_TYPES, type FoodCategory, type FoodType, type NewBatchItem } from '@/types/foodItem'
@@ -45,8 +46,30 @@ export function ReviewPage({ rows, onBack, onSave }: ReviewPageProps) {
     }
   }
 
+  // Ids of the ticked rows. Ids don't change when rows are reordered, so ticks follow their rows.
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
+  const allSelected = reviewRows.length > 0 && reviewRows.every((row) => selectedIds.has(row.id))
+
+  function toggleRow(id: string) {
+    setSelectedIds((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  function toggleAll() {
+    setSelectedIds(allSelected ? new Set() : new Set(reviewRows.map((row) => row.id)))
+  }
+
   function removeRow(id: string) {
     setReviewRows((current) => current.filter((row) => row.id !== id))
+    setSelectedIds((current) => {
+      const next = new Set(current)
+      next.delete(id)
+      return next
+    })
   }
 
   return (
@@ -55,6 +78,14 @@ export function ReviewPage({ rows, onBack, onSave }: ReviewPageProps) {
         <h1 className="text-2xl font-semibold tracking-tight">Review scanned food</h1>
         <Button variant="outline" size="sm" onClick={onBack}>Back to inventory</Button>
       </div>
+
+      {selectedIds.size > 0 && (
+        <BulkActionBar
+          selectedCount={selectedIds.size}
+          onApply={(changes) => setReviewRows((current) => applyToSelected(current, selectedIds, changes))}
+          onClear={() => setSelectedIds(new Set())}
+        />
+      )}
 
       {reviewRows.length === 0 ? (
         <p className="mt-6 rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">
@@ -65,6 +96,9 @@ export function ReviewPage({ rows, onBack, onSave }: ReviewPageProps) {
           <table className="w-full min-w-[56rem] text-left text-sm">
             <thead className="border-b text-xs text-muted-foreground">
               <tr>
+                <th className="px-3 py-2">
+                  <input type="checkbox" aria-label="Select all" checked={allSelected} onChange={toggleAll} />
+                </th>
                 <th className="px-3 py-2 font-medium">Name</th>
                 <th className="px-3 py-2 font-medium">Location</th>
                 <th className="px-3 py-2 font-medium">Food type</th>
@@ -82,6 +116,14 @@ export function ReviewPage({ rows, onBack, onSave }: ReviewPageProps) {
                 const shelfLifeErrorId = `${row.id}-shelf-life-error`
                 return (
                   <tr key={row.id} className="border-b last:border-b-0 align-top">
+                    <td className="px-3 py-2">
+                      <input
+                        type="checkbox"
+                        aria-label={`Select row ${n}`}
+                        checked={selectedIds.has(row.id)}
+                        onChange={() => toggleRow(row.id)}
+                      />
+                    </td>
                     <td className="px-3 py-2">
                       <input
                         aria-label={`Name for row ${n}`}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  hasNoDate, isValidShelfLife, orderForReview, saveBlocker, toBatchItems, toReviewRows, type ReviewRow,
+  applyToSelected, hasNoDate, isValidShelfLife, orderForReview, saveBlocker, toBatchItems, toReviewRows, type ReviewRow,
 } from '@/lib/reviewRows'
 
 function reviewRow(id: string, changes: Partial<ReviewRow> = {}): ReviewRow {
@@ -126,5 +126,31 @@ describe('toBatchItems', () => {
 
   it('gives an empty batch for no rows', () => {
     expect(toBatchItems([])).toEqual([])
+  })
+})
+
+describe('applyToSelected', () => {
+  const rows = [reviewRow('a'), reviewRow('b', { food_type: 'dairy' }), reviewRow('c', { food_type: 'meat' })]
+
+  it('US-7-T-3 AC3 sets the location on the selected rows only', () => {
+    const result = applyToSelected(rows, new Set(['a', 'c']), { category: 'freezer' })
+    expect(result.map((row) => row.category)).toEqual(['freezer', 'fridge', 'freezer'])
+    expect(result[1]).toBe(rows[1])
+  })
+
+  it('US-7-T-3 AC4 can clear the food type with null', () => {
+    const result = applyToSelected(rows, new Set(['b', 'c']), { food_type: null })
+    expect(result.map((row) => row.food_type)).toEqual([null, null, null])
+    expect(result[0]).toBe(rows[0])
+  })
+
+  it('US-7-T-3 AC5 sets the opened date on the selected rows only', () => {
+    const result = applyToSelected(rows, new Set(['b']), { opened_date: '2026-11-20' })
+    expect(result.map((row) => row.opened_date)).toEqual(['', '2026-11-20', ''])
+  })
+
+  it('changes nothing for an empty selection or an empty list', () => {
+    expect(applyToSelected(rows, new Set(), { category: 'freezer' })).toEqual(rows)
+    expect(applyToSelected([], new Set(['a']), { category: 'freezer' })).toEqual([])
   })
 })

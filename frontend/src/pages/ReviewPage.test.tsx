@@ -251,3 +251,120 @@ describe('ReviewPage saving (US-7-T-2)', () => {
     expect(screen.getByRole('button', { name: 'Save all' })).toBeEnabled()
   })
 })
+
+describe('ReviewPage bulk edits (US-7-T-3)', () => {
+  afterEach(cleanup)
+
+  const bar = () => screen.queryByText(/\d+ selected$/)
+  const select = (row: number) => fireEvent.click(screen.getByRole('checkbox', { name: `Select row ${row}` }))
+
+  it('US-7-T-3 AC1 shows the bulk bar with the count only while rows are selected', () => {
+    render(<ReviewPage rows={[yogurt, peas, unfound]} onBack={vi.fn()} onSave={vi.fn()} />)
+    expect(bar()).not.toBeInTheDocument()
+    select(1)
+    select(3)
+    expect(screen.getByText('2 selected')).toBeVisible()
+    select(1)
+    expect(screen.getByText('1 selected')).toBeVisible()
+    select(3)
+    expect(bar()).not.toBeInTheDocument()
+  })
+
+  it('US-7-T-3 AC2 Select all and Clear selection', () => {
+    render(<ReviewPage rows={[yogurt, peas, unfound]} onBack={vi.fn()} onSave={vi.fn()} />)
+    const selectAll = screen.getByRole('checkbox', { name: 'Select all' })
+    fireEvent.click(selectAll)
+    expect(screen.getByText('3 selected')).toBeVisible()
+    expect(selectAll).toBeChecked()
+    for (const row of [1, 2, 3]) expect(screen.getByRole('checkbox', { name: `Select row ${row}` })).toBeChecked()
+    fireEvent.click(selectAll)
+    expect(bar()).not.toBeInTheDocument()
+    select(2)
+    expect(selectAll).not.toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }))
+    expect(bar()).not.toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Select row 2' })).not.toBeChecked()
+  })
+
+  it('US-7-T-3 AC7 removing a selected row lowers the count', () => {
+    render(<ReviewPage rows={[yogurt, peas, unfound]} onBack={vi.fn()} onSave={vi.fn()} />)
+    select(1)
+    select(2)
+    fireEvent.click(screen.getByRole('button', { name: 'Remove row 1' }))
+    expect(screen.getByText('1 selected')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove row 1' }))
+    expect(bar()).not.toBeInTheDocument()
+  })
+
+  function bulk(label: string, value: string, apply: string) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } })
+    fireEvent.click(screen.getByRole('button', { name: apply }))
+  }
+
+  it('US-7-T-3 AC3 applies a location to the selected rows only', () => {
+    render(<ReviewPage rows={[yogurt, peas, unfound]} onBack={vi.fn()} onSave={vi.fn()} />)
+    select(1)
+    select(3)
+    bulk('Set location', 'freezer', 'Apply location')
+    expect([1, 2, 3].map((row) => field('Location', row).value)).toEqual(['freezer', 'freezer', 'freezer'])
+    bulk('Set location', 'unknown', 'Apply location')
+    expect([1, 2, 3].map((row) => field('Location', row).value)).toEqual(['unknown', 'freezer', 'unknown'])
+  })
+
+  it('US-7-T-3 AC4 applies a food type, including None, to the selected rows only', () => {
+    render(<ReviewPage rows={[yogurt, peas, unfound]} onBack={vi.fn()} onSave={vi.fn()} />)
+    select(2)
+    select(3)
+    bulk('Set food type', 'produce', 'Apply food type')
+    expect([1, 2, 3].map((row) => field('Food type', row).value)).toEqual(['dairy', 'produce', 'produce'])
+    select(1)
+    bulk('Set food type', 'none', 'Apply food type')
+    expect([1, 2, 3].map((row) => field('Food type', row).value)).toEqual(['', '', ''])
+  })
+
+  it('US-7-T-3 AC5 applies an opened date, clears No date, and keeps the rows selected', () => {
+    render(<ReviewPage rows={[yogurt, peas, unfound]} onBack={vi.fn()} onSave={vi.fn()} />)
+    select(1)
+    select(2)
+    bulk('Set opened date', '2026-11-20', 'Apply opened date')
+    // The two dated rows move below the undated one, in scan order.
+    expect(names()).toEqual(['', 'Greek Yogurt', 'Peas'])
+    expect([1, 2, 3].map((row) => field('Opened date', row).value)).toEqual(['', '2026-11-20', '2026-11-20'])
+    expect(screen.getAllByText('No date')).toHaveLength(1)
+    expect(within(bodyRows()[0]).getByText('No date')).toBeVisible()
+    expect(screen.getByText('2 selected')).toBeVisible()
+    expect(screen.getByRole('checkbox', { name: 'Select row 1' })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Select row 2' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Select row 3' })).toBeChecked()
+  })
+
+  it('US-7-T-3 AC6 each Apply is disabled until its field has a value', () => {
+    render(<ReviewPage rows={[yogurt]} onBack={vi.fn()} onSave={vi.fn()} />)
+    select(1)
+    for (const [label, value, apply] of [
+      ['Set location', 'fridge', 'Apply location'],
+      ['Set food type', 'none', 'Apply food type'],
+      ['Set opened date', '2026-11-20', 'Apply opened date'],
+    ]) {
+      expect(screen.getByRole('button', { name: apply })).toBeDisabled()
+      fireEvent.change(screen.getByLabelText(label), { target: { value } })
+      expect(screen.getByRole('button', { name: apply })).toBeEnabled()
+    }
+  })
+
+  it('US-7-T-3 AC8 Save all sends the bulk-applied values', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined)
+    render(<ReviewPage rows={[yogurt, peas]} onBack={vi.fn()} onSave={onSave} />)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select all' }))
+    bulk('Set location', 'unknown', 'Apply location')
+    bulk('Set food type', 'other', 'Apply food type')
+    bulk('Set opened date', '2026-11-20', 'Apply opened date')
+    fireEvent.click(screen.getByRole('button', { name: 'Save all' }))
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    const sent = onSave.mock.calls[0][0] as { category: string; food_type: string | null; opened_date: string | null }[]
+    expect(sent.map(({ category, food_type, opened_date }) => ({ category, food_type, opened_date }))).toEqual([
+      { category: 'unknown', food_type: 'other', opened_date: '2026-11-20' },
+      { category: 'unknown', food_type: 'other', opened_date: '2026-11-20' },
+    ])
+  })
+})
