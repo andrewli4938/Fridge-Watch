@@ -1,5 +1,190 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { App } from '@/App'
+import * as api from '@/api'
+import type { FoodItem } from '@/types/foodItem'
+
+const milk: FoodItem = {
+  id: 1, name: 'Milk', category: 'fridge', printed_expiration_date: '2026-12-01',
+  opened_date: null, shelf_life_days: 3, effective_expiration_date: '2026-12-01', status: 'fresh',
+}
+const soup: FoodItem = { ...milk, id: 2, name: 'Soup', category: 'unknown' }
+const peas: FoodItem = { ...milk, id: 3, name: 'Peas', category: 'freezer' }
+const opened: FoodItem = {
+  ...milk, opened_date: '2026-11-18', effective_expiration_date: '2026-11-21', status: 'expiring_soon',
+}
+const fetchMock = vi.fn<typeof fetch>()
+function reply(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+function deferredResponse() {
+  let resolve!: (value: Response) => void
+  const promise = new Promise<Response>((done) => { resolve = done })
+  return { promise, resolve }
+}
+async function signIn() {
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'demo@example.com' } })
+  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'demo' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+  await screen.findByRole('heading', { name: 'My refrigerator' })
+}
+async function loadInventory() {
+  fetchMock.mockResolvedValueOnce(reply({ access_token: 'abc', token_type: 'bearer' }))
+  fetchMock.mockResolvedValueOnce(reply([milk, soup, peas]))
+  render(<App />)
+  await signIn()
+  await screen.findByRole('button', { name: 'Milk' })
+}
+function foodRow(name: string) {
+  return screen.getByRole('button', { name }).closest('tr')!
+}
+function openButton(name = 'Milk') {
+  return within(foodRow(name)).getByRole('button', { name: /Mark as opened/ })
+}
+
+describe('inventory opened actions', () => {
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', 'http://localhost:8000')
+    vi.stubGlobal('fetch', fetchMock)
+    fetchMock.mockReset()
+  })
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+    vi.useRealTimers()
+  })
+
+  it('US-8-T-3 AC1 offers opened actions only in Fridge and Unknown and preserves deletion', async () => {
+    await loadInventory()
+    expect(openButton()).toBeEnabled()
+    expect(openButton('Soup')).toBeEnabled()
+    expect(within(foodRow('Peas')).queryByRole('button', { name: /Mark as opened/ })).not.toBeInTheDocument()
+    for (const name of ['Milk', 'Soup', 'Peas']) {
+      expect(within(foodRow(name)).getByRole('button', { name: 'Delete' })).toBeEnabled()
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle Fridge category' }))
+    expect(screen.queryByRole('button', { name: 'Milk' })).not.toBeInTheDocument()
+  })
+
+  it('US-8-T-3 AC2 sends the local calendar date with no calculated fields or shelf-life changes', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 10, 18, 23, 30))
+    await loadInventory()
+    fetchMock.mockResolvedValueOnce(reply(opened))
+    fireEvent.click(openButton())
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
+    const [url, options] = fetchMock.mock.calls[2]
+    expect(url).toBe('http://localhost:8000/items/1')
+    expect(options?.method).toBe('PATCH')
+    expect(options?.headers).toMatchObject({ 'Content-Type': 'application/json', Authorization: 'Bearer abc' })
+    expect(JSON.parse(options?.body as string)).toEqual({ opened_date: '2026-11-18' })
+    await waitFor(() => expect(openButton()).toBeEnabled())
+  })
+
+  it('US-8-T-3 AC2 forwards a supplied bearer token and handles a year boundary', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 31, 23, 30))
+    fetchMock.mockResolvedValueOnce(reply(opened))
+    await api.markItemOpened(1, { token: 'test-session-token' })
+    const [, options] = fetchMock.mock.calls[0]
+    expect(options?.headers).toMatchObject({ Authorization: 'Bearer test-session-token' })
+    expect(JSON.parse(options?.body as string)).toEqual({ opened_date: '2026-12-31' })
+  })
+
+  it('US-8-T-3 AC3 updates only the selected item and recomputes dashboard warnings', async () => {
+    await loadInventory()
+    fetchMock.mockResolvedValueOnce(reply(opened))
+    fireEvent.click(openButton())
+    await waitFor(() => expect(within(foodRow('Milk')).getByText('Expiring soon')).toBeVisible())
+    expect(within(foodRow('Milk')).getByText('Nov 21, 2026')).toBeVisible()
+    expect(within(foodRow('Soup')).getByText('Dec 1, 2026')).toBeVisible()
+    expect(within(foodRow('Peas')).getByText('Fresh')).toBeVisible()
+    expect(screen.getByText('1 item expiring soon')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Milk' }))
+    expect(screen.getByText('Nov 18, 2026')).toBeVisible()
+  })
+
+  it('US-8-T-3 AC3 a late PATCH never restores a deleted item', async () => {
+    await loadInventory()
+    const pending = deferredResponse()
+    fetchMock.mockReturnValueOnce(pending.promise)
+    fireEvent.click(openButton())
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }))
+    fireEvent.click(within(foodRow('Milk')).getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Milk' })).not.toBeInTheDocument())
+    await act(async () => { pending.resolve(reply(opened)) })
+    expect(screen.queryByRole('button', { name: 'Milk' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Soup' })).toBeVisible()
+  })
+
+  it('US-8-T-3 AC3 a late PATCH preserves an item added while it was pending', async () => {
+    await loadInventory()
+    const pending = deferredResponse()
+    fetchMock.mockReturnValueOnce(pending.promise)
+    fireEvent.click(openButton())
+    fireEvent.click(screen.getByRole('button', { name: 'Add food' }))
+    fireEvent.change(screen.getByLabelText('Food name'), { target: { value: 'Bread' } })
+    fetchMock.mockResolvedValueOnce(reply({ ...soup, id: 4, name: 'Bread' }, 201))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add food' }))
+    await screen.findByRole('button', { name: 'Bread' })
+    await act(async () => { pending.resolve(reply(opened)) })
+    expect(screen.getByRole('button', { name: 'Bread' })).toBeVisible()
+    expect(within(foodRow('Milk')).getByText('Nov 21, 2026')).toBeVisible()
+  })
+
+  it('US-8-T-3 AC4 prevents duplicate PATCH submissions while pending', async () => {
+    await loadInventory()
+    const pending = deferredResponse()
+    fetchMock.mockReturnValueOnce(pending.promise)
+    const button = openButton()
+    fireEvent.click(button)
+    expect(button).toBeDisabled()
+    fireEvent.click(button)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    await act(async () => { pending.resolve(reply(opened)) })
+    expect(openButton()).toBeEnabled()
+  })
+
+  it.each(['http', 'network', 'unauthorized'] as const)('US-8-T-3 AC5 preserves data and supports retry after %s failure', async (failure) => {
+    await loadInventory()
+    if (failure === 'network') fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    else fetchMock.mockResolvedValueOnce(reply({}, failure === 'unauthorized' ? 401 : 500))
+    fireEvent.click(openButton())
+    const error = await screen.findByRole('alert')
+    expect(error).toHaveTextContent(failure === 'unauthorized' ? /sign in again/i : /could not mark/i)
+    expect(within(foodRow('Milk')).getByText('Fresh')).toBeVisible()
+    expect(within(foodRow('Milk')).getByText('Dec 1, 2026')).toBeVisible()
+    fetchMock.mockResolvedValueOnce(reply(opened))
+    fireEvent.click(openButton())
+    await waitFor(() => expect(within(foodRow('Milk')).getByText('Nov 21, 2026')).toBeVisible())
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('US-8-T-3 AC6 displays No date and Unknown when PATCH returns a null effective date', async () => {
+    await loadInventory()
+    fetchMock.mockResolvedValueOnce(reply({ ...opened, effective_expiration_date: null, status: 'unknown' }))
+    fireEvent.click(openButton())
+    await waitFor(() => expect(within(foodRow('Milk')).getByText('No date')).toBeVisible())
+    expect(within(foodRow('Milk')).getByText('Unknown')).toBeVisible()
+  })
+
+  it('US-8-T-3 AC7 explains unavailable opened actions in preview and makes no requests', async () => {
+    vi.stubEnv('VITE_API_URL', '')
+    render(<App />)
+    await signIn()
+    const buttons = screen.getAllByRole('button', { name: /Mark as opened/ })
+    expect(buttons.length).toBeGreaterThan(0)
+    for (const button of buttons) {
+      expect(button).toBeDisabled()
+      fireEvent.click(button)
+    }
+    expect(screen.getAllByText(/backend connection is required/i).length).toBeGreaterThan(0)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
 
 describe('App registration flow (US-1-T-9)', () => {
   const originalFetch = globalThis.fetch

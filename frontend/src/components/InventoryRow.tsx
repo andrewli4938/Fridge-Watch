@@ -18,7 +18,7 @@ export function InventoryRow({ item, renderItemAction }: InventoryRowProps) {
     { label: 'Printed expiration date', value: formatDate(item.printed_expiration_date) },
     { label: 'Opened date', value: formatDate(item.opened_date) },
     { label: 'Shelf life', value: item.shelf_life_days == null ? 'Not set' : `${item.shelf_life_days} ${item.shelf_life_days === 1 ? 'day' : 'days'}` },
-    { label: 'Effective expiration date', value: formatDate(item.effective_expiration_date) },
+    { label: 'Effective expiration date', value: item.effective_expiration_date ? formatDate(item.effective_expiration_date) : 'No date' },
   ]
 
   return (
@@ -36,14 +36,14 @@ export function InventoryRow({ item, renderItemAction }: InventoryRowProps) {
             <ChevronDown aria-hidden="true" className={`size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none ${isExpanded ? 'rotate-180' : ''}`} />
           </Button>
           <StatusBadge status={item.status} />
+          {renderItemAction && <div className="mt-3">{renderItemAction(item)}</div>}
         </th>
         <td className={`px-4 py-5 text-right text-xs tabular-nums sm:px-6 sm:text-base ${item.status === 'expired' ? 'text-red-800' : item.status === 'expiring_soon' ? 'text-amber-900' : 'text-muted-foreground'}`}>
-          {item.effective_expiration_date ? <time dateTime={item.effective_expiration_date}>{formatDate(item.effective_expiration_date)}</time> : 'Not set'}
+          {item.effective_expiration_date ? <time dateTime={item.effective_expiration_date}>{formatDate(item.effective_expiration_date)}</time> : 'No date'}
         </td>
-        {renderItemAction && <td className="pr-3">{renderItemAction(item)}</td>}
       </tr>
       <tr id={detailsId} hidden={!isExpanded}>
-        <td colSpan={renderItemAction ? 3 : 2} className="bg-muted/30 px-4 py-5 sm:px-6">
+        <td colSpan={2} className="bg-muted/30 px-4 py-5 sm:px-6">
           <dl aria-label={`${item.name} details`} className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
             {fields.map(({ label, value }) => (
               <div key={label}>

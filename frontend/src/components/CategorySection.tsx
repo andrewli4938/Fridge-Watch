@@ -66,7 +66,6 @@ export function CategorySection({
               <tr>
                 <th scope="col" className="w-[54%] px-4 py-4 font-medium sm:px-6">Food</th>
                 <th scope="col" className="px-4 py-4 text-right font-medium sm:px-6">Expiration date</th>
-                {renderItemAction && <th scope="col" className="w-14"><span className="sr-only">Actions</span></th>}
               </tr>
             </thead>
             <tbody className="divide-y">

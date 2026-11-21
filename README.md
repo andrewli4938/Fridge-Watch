@@ -102,6 +102,24 @@ npm run dev
 
 ---
 
+## Mark food as opened
+
+In the Fridge and Unknown sections, choose **Mark as opened** on an item to send
+that item's ID and today's local calendar date to `PATCH /items/{id}`. The row's
+opened date, expiration date, status, and dashboard warnings update from the
+backend response. Freezer items have no opened action because their expiration
+calculation ignores the opened date. A missing effective date displays **No date**.
+
+While a request is saving, its button is disabled. Failed requests keep the old
+item data and show an error beside the button so you can retry. In frontend-only
+preview mode (`VITE_API_URL` empty), this action is disabled and sample data stays
+local. Run the connected frontend and backend to exercise the feature.
+
+The current merged app still uses placeholder login. The new API utility accepts
+an optional bearer token, matching the existing item utilities; connecting the
+real session token remains part of the team's authentication integration. A 401
+response asks the user to sign in again.
+
 ## Barcode Product Lookup and Batch Items
 
 The backend provides two endpoints for barcode scanning:
