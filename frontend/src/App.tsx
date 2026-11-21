@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { DeleteButton } from '@/components/DeleteButton'
+import { MarkAsOpenedButton } from '@/components/MarkAsOpenedButton'
 import { LogoutButton } from '@/components/LogoutButton'
 import { InventoryList } from '@/pages/InventoryList'
 import { Login } from '@/pages/Login'
@@ -9,9 +10,8 @@ import { createItem, fetchItems, loginUser, registerUser } from '@/api'
 import { previewItems } from '@/data/previewItems'
 import type { FoodItem, NewFoodItem } from '@/types/foodItem'
 
-const isPreview = import.meta.env.DEV && !import.meta.env.VITE_API_URL
-
 export function App() {
+  const isPreview = import.meta.env.DEV && !import.meta.env.VITE_API_URL
   const [isLoggedIn, setIsLoggedIn] = useState(false)
   // The access token from sign-in, kept in memory only (a reload signs the user out).
   const [token, setToken] = useState<string | null>(null)
@@ -40,7 +40,7 @@ export function App() {
       })
 
     return () => controller.abort()
-  }, [isLoggedIn, requestNumber, token])
+  }, [isLoggedIn, isPreview, requestNumber, token])
 
   if (!isLoggedIn && view === 'register') {
     return (
@@ -119,18 +119,28 @@ export function App() {
           setError(null)
           setRequestNumber((value) => value + 1)
         }}
-        renderItemAction={
-          isPreview
-            ? undefined
-            : (item) => (
-                <DeleteButton
-                  itemId={item.id}
-                  onDeleted={(deletedId) => {
-                    setItems((prev) => prev.filter((current) => current.id !== deletedId))
-                  }}
-                />
-              )
-        }
+        renderItemAction={(item) => (
+          <div className="flex flex-wrap items-start gap-2">
+            {item.category !== 'freezer' && (
+              <MarkAsOpenedButton
+                item={item}
+                token={token ?? undefined}
+                isPreview={isPreview}
+                onUpdated={(updated) => {
+                  setItems((current) => current.map((existing) => existing.id === updated.id ? updated : existing))
+                }}
+              />
+            )}
+            {!isPreview && (
+              <DeleteButton
+                itemId={item.id}
+                onDeleted={(deletedId) => {
+                  setItems((current) => current.filter((existing) => existing.id !== deletedId))
+                }}
+              />
+            )}
+          </div>
+        )}
       />
     </div>
   )
