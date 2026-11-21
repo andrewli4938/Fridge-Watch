@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ReviewPage } from '@/pages/ReviewPage'
@@ -23,7 +23,7 @@ describe('ReviewPage (US-7-T-1)', () => {
   afterEach(cleanup)
 
   it('US-7-T-1 AC2 shows one row per scanned row with its scanned values and blank dates', () => {
-    render(<ReviewPage rows={[yogurt, peas]} onBack={vi.fn()} />)
+    render(<ReviewPage rows={[yogurt, peas]} onBack={vi.fn()} onSave={vi.fn()} />)
     expect(screen.getByRole('heading', { name: 'Review scanned food' })).toBeVisible()
     expect(bodyRows()).toHaveLength(2)
     expect(field('Name', 1).value).toBe('Greek Yogurt')
@@ -39,7 +39,7 @@ describe('ReviewPage (US-7-T-1)', () => {
   })
 
   it('US-7-T-1 AC3 shows an unfound product with an empty name and food type None', () => {
-    render(<ReviewPage rows={[unfound]} onBack={vi.fn()} />)
+    render(<ReviewPage rows={[unfound]} onBack={vi.fn()} onSave={vi.fn()} />)
     expect(field('Name', 1).value).toBe('')
     const foodType = field('Food type', 1) as unknown as HTMLSelectElement
     expect(foodType.value).toBe('')
@@ -48,13 +48,13 @@ describe('ReviewPage (US-7-T-1)', () => {
 
   it('US-7-T-1 AC10 Back to inventory calls onBack', () => {
     const onBack = vi.fn()
-    render(<ReviewPage rows={[yogurt]} onBack={onBack} />)
+    render(<ReviewPage rows={[yogurt]} onBack={onBack} onSave={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: 'Back to inventory' }))
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 
   it('US-7-T-1 AC4 edits each field on one row and leaves the other rows unchanged', () => {
-    render(<ReviewPage rows={[yogurt, peas, unfound]} onBack={vi.fn()} />)
+    render(<ReviewPage rows={[yogurt, peas, unfound]} onBack={vi.fn()} onSave={vi.fn()} />)
     fireEvent.change(field('Name', 2), { target: { value: 'Frozen peas' } })
     fireEvent.change(field('Location', 2), { target: { value: 'fridge' } })
     fireEvent.change(field('Food type', 2), { target: { value: 'produce' } })
@@ -82,7 +82,7 @@ describe('ReviewPage (US-7-T-1)', () => {
   })
 
   it('US-7-T-1 AC5 location and food type offer only the allowed values', () => {
-    render(<ReviewPage rows={[yogurt]} onBack={vi.fn()} />)
+    render(<ReviewPage rows={[yogurt]} onBack={vi.fn()} onSave={vi.fn()} />)
     const optionValues = (label: string) =>
       Array.from((field(label, 1) as unknown as HTMLSelectElement).options).map((option) => option.value)
     expect(optionValues('Location')).toEqual(['fridge', 'freezer', 'unknown'])
@@ -91,7 +91,7 @@ describe('ReviewPage (US-7-T-1)', () => {
   })
 
   it('US-7-T-1 AC6 marks a shelf life that is not whole days of at least 1 as invalid', () => {
-    render(<ReviewPage rows={[yogurt]} onBack={vi.fn()} />)
+    render(<ReviewPage rows={[yogurt]} onBack={vi.fn()} onSave={vi.fn()} />)
     const shelfLife = field('Shelf life (days)', 1)
     expect(shelfLife).toHaveAttribute('aria-invalid', 'false')
     for (const bad of ['0', '2.5', 'abc']) {
@@ -105,14 +105,14 @@ describe('ReviewPage (US-7-T-1)', () => {
   })
 
   it('US-7-T-1 AC7 Remove deletes only that row', () => {
-    render(<ReviewPage rows={[yogurt, peas, unfound]} onBack={vi.fn()} />)
+    render(<ReviewPage rows={[yogurt, peas, unfound]} onBack={vi.fn()} onSave={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: 'Remove row 2' }))
     expect(names()).toEqual(['Greek Yogurt', ''])
   })
 
   it('US-7-T-1 AC7 removing the last row shows Nothing to review with a way back', () => {
     const onBack = vi.fn()
-    render(<ReviewPage rows={[yogurt]} onBack={onBack} />)
+    render(<ReviewPage rows={[yogurt]} onBack={onBack} onSave={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: 'Remove row 1' }))
     expect(screen.getByText('Nothing to review.')).toBeVisible()
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
@@ -121,7 +121,7 @@ describe('ReviewPage (US-7-T-1)', () => {
   })
 
   it('US-7-T-1 AC8 flags rows with no printed or opened date as No date', () => {
-    render(<ReviewPage rows={[yogurt, peas]} onBack={vi.fn()} />)
+    render(<ReviewPage rows={[yogurt, peas]} onBack={vi.fn()} onSave={vi.fn()} />)
     expect(screen.getAllByText('No date')).toHaveLength(2)
     fireEvent.change(field('Shelf life (days)', 1), { target: { value: '5' } })
     expect(screen.getAllByText('No date')).toHaveLength(2)
@@ -133,7 +133,7 @@ describe('ReviewPage (US-7-T-1)', () => {
     const a = { ...yogurt, name: 'A' }
     const b = { ...peas, name: 'B' }
     const c = { ...unfound, name: 'C' }
-    render(<ReviewPage rows={[a, b, c]} onBack={vi.fn()} />)
+    render(<ReviewPage rows={[a, b, c]} onBack={vi.fn()} onSave={vi.fn()} />)
     expect(names()).toEqual(['A', 'B', 'C'])
     fireEvent.change(field('Printed date', 2), { target: { value: '2026-12-01' } })
     expect(names()).toEqual(['A', 'C', 'B'])
@@ -142,5 +142,112 @@ describe('ReviewPage (US-7-T-1)', () => {
     fireEvent.change(field('Printed date', 3), { target: { value: '' } })
     expect(names()).toEqual(['A', 'B', 'C'])
     expect(within(bodyRows()[1]).getByText('No date')).toBeVisible()
+  })
+})
+
+describe('ReviewPage saving (US-7-T-2)', () => {
+  afterEach(cleanup)
+
+  it('US-7-T-2 AC4 Save all calls onSave once with every row as a batch item', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined)
+    render(<ReviewPage rows={[{ ...yogurt, name: ' Greek Yogurt ' }, peas]} onBack={vi.fn()} onSave={onSave} />)
+    fireEvent.change(field('Printed date', 1), { target: { value: '2026-12-01' } })
+    // Row 1 is now dated, so it moved to row 2.
+    fireEvent.change(field('Shelf life (days)', 1), { target: { value: '7' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save all' }))
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    expect(onSave).toHaveBeenCalledWith([
+      {
+        name: 'Greek Yogurt', category: 'fridge', food_type: 'dairy', barcode: '111',
+        printed_expiration_date: '2026-12-01', opened_date: null, shelf_life_days: null, quantity: 1,
+      },
+      {
+        name: 'Peas', category: 'freezer', food_type: null, barcode: '222',
+        printed_expiration_date: null, opened_date: null, shelf_life_days: 7, quantity: 1,
+      },
+    ])
+  })
+
+  it('US-7-T-2 AC1 quantity starts at 1 and steps within 1 to 99', () => {
+    render(<ReviewPage rows={[yogurt, peas]} onBack={vi.fn()} onSave={vi.fn()} />)
+    const quantity = () => screen.getByLabelText('Quantity for row 1')
+    const decrease = screen.getByRole('button', { name: 'Decrease quantity for row 1' })
+    const increase = screen.getByRole('button', { name: 'Increase quantity for row 1' })
+    expect(quantity()).toHaveTextContent('1')
+    expect(decrease).toBeDisabled()
+    fireEvent.click(increase)
+    expect(quantity()).toHaveTextContent('2')
+    expect(decrease).toBeEnabled()
+    fireEvent.click(decrease)
+    expect(quantity()).toHaveTextContent('1')
+    for (let i = 0; i < 98; i += 1) fireEvent.click(increase)
+    expect(quantity()).toHaveTextContent('99')
+    expect(increase).toBeDisabled()
+    expect(screen.getByLabelText('Quantity for row 2')).toHaveTextContent('1')
+  })
+
+  it('US-7-T-2 AC2 blocks saving while a name is blank and marks that row', () => {
+    render(<ReviewPage rows={[yogurt, unfound]} onBack={vi.fn()} onSave={vi.fn()} />)
+    const save = screen.getByRole('button', { name: 'Save all' })
+    expect(save).toBeDisabled()
+    expect(screen.getByText('Give every row a name before saving.')).toBeVisible()
+    expect(field('Name', 2)).toHaveAttribute('aria-invalid', 'true')
+    expect(field('Name', 1)).toHaveAttribute('aria-invalid', 'false')
+    fireEvent.change(field('Name', 2), { target: { value: '   ' } })
+    expect(save).toBeDisabled()
+    fireEvent.change(field('Name', 2), { target: { value: 'Mystery jam' } })
+    expect(save).toBeEnabled()
+    expect(field('Name', 2)).toHaveAttribute('aria-invalid', 'false')
+    expect(screen.queryByText('Give every row a name before saving.')).not.toBeInTheDocument()
+  })
+
+  it('US-7-T-2 AC3 blocks saving while a shelf life is invalid', () => {
+    render(<ReviewPage rows={[yogurt]} onBack={vi.fn()} onSave={vi.fn()} />)
+    const save = screen.getByRole('button', { name: 'Save all' })
+    expect(save).toBeEnabled()
+    fireEvent.change(field('Shelf life (days)', 1), { target: { value: '2.5' } })
+    expect(save).toBeDisabled()
+    expect(screen.getByText('Fix the shelf life on every row before saving.')).toBeVisible()
+    fireEvent.change(field('Shelf life (days)', 1), { target: { value: '5' } })
+    expect(save).toBeEnabled()
+  })
+
+  it('US-7-T-2 AC8 hides Save all when no rows are left', () => {
+    render(<ReviewPage rows={[yogurt]} onBack={vi.fn()} onSave={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Remove row 1' }))
+    expect(screen.queryByRole('button', { name: 'Save all' })).not.toBeInTheDocument()
+  })
+
+  it('US-7-T-2 AC6 a failed save keeps every edit and shows the error', async () => {
+    const onSave = vi.fn().mockRejectedValue(new Error('Please sign in again to save your food.'))
+    render(<ReviewPage rows={[yogurt, peas]} onBack={vi.fn()} onSave={onSave} />)
+    fireEvent.change(field('Name', 1), { target: { value: 'Plain yogurt' } })
+    fireEvent.change(field('Shelf life (days)', 2), { target: { value: '30' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Increase quantity for row 2' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save all' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Please sign in again to save your food.')
+    expect(names()).toEqual(['Plain yogurt', 'Peas'])
+    expect(field('Shelf life (days)', 2).value).toBe('30')
+    expect(screen.getByLabelText('Quantity for row 2')).toHaveTextContent('2')
+    expect(screen.getByRole('button', { name: 'Save all' })).toBeEnabled()
+  })
+
+  it('US-7-T-2 AC6 shows the general message when the error has none', async () => {
+    render(<ReviewPage rows={[yogurt]} onBack={vi.fn()} onSave={vi.fn().mockRejectedValue('oops')} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Save all' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not save your food. Please try again.')
+  })
+
+  it('US-7-T-2 AC7 disables Save all while saving so it is sent once', async () => {
+    let finish!: () => void
+    const onSave = vi.fn(() => new Promise<void>((resolve) => { finish = resolve }))
+    render(<ReviewPage rows={[yogurt]} onBack={vi.fn()} onSave={onSave} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Save all' }))
+    const saving = screen.getByRole('button', { name: 'Saving…' })
+    expect(saving).toBeDisabled()
+    fireEvent.click(saving)
+    expect(onSave).toHaveBeenCalledTimes(1)
+    await act(async () => { finish() })
+    expect(screen.getByRole('button', { name: 'Save all' })).toBeEnabled()
   })
 })

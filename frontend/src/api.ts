@@ -1,4 +1,4 @@
-import type { FoodItem, NewFoodItem } from '@/types/foodItem'
+import type { FoodItem, NewBatchItem, NewFoodItem } from '@/types/foodItem'
 
 interface FetchItemsOptions {
   signal?: AbortSignal
@@ -32,6 +32,35 @@ export async function createItem(item: NewFoodItem, { token }: CreateItemOptions
 
   const created: unknown = await response.json()
   if (!isFoodItem(created)) throw new Error('The inventory service returned an unexpected response.')
+  return created
+}
+
+const SAVE_FAILED_MESSAGE = 'Could not save your food. Please try again.'
+
+// Saves every reviewed row in one request; a row with quantity 3 comes back as 3 items.
+export async function createItemsBatch(items: NewBatchItem[], { token }: CreateItemOptions = {}): Promise<FoodItem[]> {
+  const baseUrl = import.meta.env.VITE_API_URL?.replace(/\/+$/, '')
+  if (!baseUrl) throw new Error(SAVE_FAILED_MESSAGE)
+
+  let response: Response
+  try {
+    response = await fetch(`${baseUrl}/items/batch`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(items),
+    })
+  } catch {
+    throw new Error(SAVE_FAILED_MESSAGE)
+  }
+
+  if (response.status === 401) throw new Error('Please sign in again to save your food.')
+  if (!response.ok) throw new Error(SAVE_FAILED_MESSAGE)
+
+  const created: unknown = await response.json()
+  if (!Array.isArray(created) || !created.every(isFoodItem)) throw new Error(SAVE_FAILED_MESSAGE)
   return created
 }
 

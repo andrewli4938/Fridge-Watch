@@ -422,3 +422,52 @@ describe('scan and review navigation (US-7-T-1)', () => {
     expect(fetchMock.mock.calls.length).toBe(callsBefore)
   })
 })
+
+describe('saving reviewed rows (US-7-T-2)', () => {
+  const savedYogurt: FoodItem = {
+    id: 10, name: 'Yogurt', category: 'fridge', printed_expiration_date: '2026-12-01', opened_date: null,
+    shelf_life_days: null, effective_expiration_date: '2026-12-01', status: 'fresh',
+  }
+
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', 'http://localhost:8000')
+    vi.stubGlobal('fetch', fetchMock)
+    fetchMock.mockReset()
+  })
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  async function reviewOneRow() {
+    await loadInventory()
+    fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }))
+  }
+
+  it('US-7-T-2 AC4 App sends the batch with the sign-in token', async () => {
+    await reviewOneRow()
+    fetchMock.mockResolvedValueOnce(reply([savedYogurt], 201))
+    fireEvent.click(screen.getByRole('button', { name: 'Save all' }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
+    const [url, options] = fetchMock.mock.calls[2]
+    expect(url).toBe('http://localhost:8000/items/batch')
+    expect(options?.headers).toMatchObject({ Authorization: 'Bearer abc' })
+    expect(JSON.parse(options?.body as string)).toEqual([{
+      name: 'Yogurt', category: 'fridge', food_type: 'dairy', barcode: '123',
+      printed_expiration_date: null, opened_date: null, shelf_life_days: null, quantity: 1,
+    }])
+  })
+
+  it('US-7-T-2 AC5 saving returns to the inventory with the new items and their dates', async () => {
+    await reviewOneRow()
+    fetchMock.mockResolvedValueOnce(reply([savedYogurt, { ...savedYogurt, id: 11 }], 201))
+    fireEvent.click(screen.getByRole('button', { name: 'Save all' }))
+    await screen.findByRole('heading', { name: 'My refrigerator' })
+    expect(screen.getAllByRole('button', { name: 'Yogurt' })).toHaveLength(2)
+    for (const name of ['Milk', 'Soup', 'Peas']) expect(screen.getByRole('button', { name })).toBeVisible()
+    const yogurtRow = screen.getAllByRole('button', { name: 'Yogurt' })[0].closest('tr')!
+    expect(within(yogurtRow).getByText('Dec 1, 2026')).toBeVisible()
+  })
+})
