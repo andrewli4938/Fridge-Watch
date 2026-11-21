@@ -14,3 +14,7 @@ export interface FoodItem {
 }
 
 export type NewFoodItem = Omit<FoodItem, 'id' | 'effective_expiration_date' | 'status'>
+
+// The allowed food types, copied from docs/api-contract.md.
+export const FOOD_TYPES = ['dairy', 'eggs', 'meat', 'seafood', 'produce', 'leftovers', 'bread', 'drinks', 'other'] as const
+export type FoodType = (typeof FOOD_TYPES)[number]

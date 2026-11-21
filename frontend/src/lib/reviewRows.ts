@@ -1,0 +1,52 @@
+import type { HandoffRow } from '@/pages/ScannerPage'
+import { FOOD_TYPES, type FoodCategory, type FoodType } from '@/types/foodItem'
+
+// One row on the review screen. Dates are '' (empty) or 'YYYY-MM-DD', which is what a date
+// input gives back. Shelf life is kept as the typed text so a bad value can be shown and flagged.
+export interface ReviewRow {
+  id: string
+  barcode: string | null
+  name: string
+  category: FoodCategory
+  food_type: FoodType | null
+  printed_expiration_date: string
+  opened_date: string
+  shelf_life_input: string
+}
+
+function toFoodType(value: string | null): FoodType | null {
+  const match = FOOD_TYPES.find((foodType) => foodType === value)
+  return match ?? null
+}
+
+// Turns the rows the scanner handed off into editable review rows.
+export function toReviewRows(rows: HandoffRow[]): ReviewRow[] {
+  return rows.map((row, index) => ({
+    id: `review-${index}`,
+    barcode: row.barcode,
+    name: row.name,
+    category: row.category,
+    food_type: toFoodType(row.food_type),
+    printed_expiration_date: '',
+    opened_date: '',
+    shelf_life_input: '',
+  }))
+}
+
+// Shelf life is optional, but when given it must be a whole number of days, at least 1.
+export function isValidShelfLife(text: string): boolean {
+  const trimmed = text.trim()
+  if (trimmed === '') return true
+  return /^\d+$/.test(trimmed) && Number(trimmed) >= 1
+}
+
+// A row has no date when the user gave neither a printed date nor an opened date.
+// A shelf life alone does not count, because it is counted from the opened date.
+export function hasNoDate(row: ReviewRow): boolean {
+  return row.printed_expiration_date === '' && row.opened_date === ''
+}
+
+// Rows with no date come first. filter keeps the original order, so scan order is kept in each group.
+export function orderForReview(rows: ReviewRow[]): ReviewRow[] {
+  return [...rows.filter(hasNoDate), ...rows.filter((row) => !hasNoDate(row))]
+}
