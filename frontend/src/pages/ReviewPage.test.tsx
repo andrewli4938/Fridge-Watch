@@ -368,6 +368,21 @@ describe('ReviewPage bulk edits (US-7-T-3)', () => {
     }
   })
 
+  it('US-7-T-3 AC8 locks selection and the bulk-action bar while Save all is in progress', async () => {
+    let finish!: () => void
+    const onSave = vi.fn(() => new Promise<void>((resolve) => { finish = resolve }))
+    render(<ReviewPage rows={[yogurt, peas]} onBack={vi.fn()} onSave={onSave} />)
+    select(1)
+    fireEvent.change(screen.getByLabelText('Set location'), { target: { value: 'freezer' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save all' }))
+    expect(screen.getByRole('checkbox', { name: 'Select all' })).toBeDisabled()
+    expect(screen.getByRole('checkbox', { name: 'Select row 2' })).toBeDisabled()
+    expect(screen.getByLabelText('Set location')).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Apply location' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Clear selection' })).toBeDisabled()
+    await act(async () => { finish() })
+  })
+
   it('US-7-T-3 AC8 Save all sends the bulk-applied values', async () => {
     const onSave = vi.fn().mockResolvedValue(undefined)
     render(<ReviewPage rows={[yogurt, peas]} onBack={vi.fn()} onSave={onSave} />)

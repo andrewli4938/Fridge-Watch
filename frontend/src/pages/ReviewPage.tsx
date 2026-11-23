@@ -81,11 +81,14 @@ export function ReviewPage({ rows, onBack, onSave }: ReviewPageProps) {
       </div>
 
       {selectedIds.size > 0 && (
-        <BulkActionBar
-          selectedCount={selectedIds.size}
-          onApply={(changes) => setReviewRows((current) => applyToSelected(current, selectedIds, changes))}
-          onClear={() => setSelectedIds(new Set())}
-        />
+        // Locked while saving like the table. min-w-0 lets the bar wrap at phone width.
+        <fieldset disabled={isSaving} className="min-w-0">
+          <BulkActionBar
+            selectedCount={selectedIds.size}
+            onApply={(changes) => setReviewRows((current) => applyToSelected(current, selectedIds, changes))}
+            onClear={() => setSelectedIds(new Set())}
+          />
+        </fieldset>
       )}
 
       {reviewRows.length === 0 ? (

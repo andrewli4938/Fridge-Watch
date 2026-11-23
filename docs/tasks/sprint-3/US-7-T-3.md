@@ -22,7 +22,7 @@ Spec: specs/008-bulk-edit-rows/ (tasks.md T001–T010)
 - **Apply buttons**: each is disabled until its field has a value. Pressing one changes that field on every selected row and on no other row. "None" removes the food type.
 - **After Apply**: the same rows stay selected and the bar keeps its values. Rows that get an opened date lose their "No date" flag and move into the dated group (US-7-T-1 ordering), still selected.
 - **Removing a selected row** lowers the count; at 0 the bar disappears.
-- **Saving**: "Save all" (`POST /items/batch`, US-7-T-2) sends the rows with the applied values.
+- **Saving**: "Save all" (`POST /items/batch`, US-7-T-2) sends the rows with the applied values. While it is in progress, the checkboxes and every control in the bar are disabled, like the rest of the table.
 - Pure helper the tests touch: `applyToSelected(rows, selectedIds, changes)` in `frontend/src/lib/reviewRows.ts`.
 
 ## Requirements
@@ -43,4 +43,4 @@ Spec: specs/008-bulk-edit-rows/ (tasks.md T001–T010)
 5. "Apply opened date" gives every selected row that date and leaves unselected rows unchanged; those rows lose "No date", move into the dated group, and stay selected.
 6. Each Apply button is disabled until its field has a value.
 7. Removing a selected row lowers the selected count, and the bar disappears when the count reaches 0.
-8. Values applied in bulk are included in what "Save all" sends.
+8. Values applied in bulk are included in what "Save all" sends, and selection and the bar are disabled while it is in progress.
