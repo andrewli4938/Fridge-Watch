@@ -421,6 +421,16 @@ describe('scan and review navigation (US-7-T-1)', () => {
     expect(screen.getByRole('button', { name: 'Milk' })).toBeVisible()
     expect(fetchMock.mock.calls.length).toBe(callsBefore)
   })
+
+  it('US-7-T-1 AC1 Scan food is shown only on the inventory, so it cannot discard a review', async () => {
+    await loadInventory()
+    fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+    expect(screen.queryByRole('button', { name: 'Scan food' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }))
+    expect(screen.queryByRole('button', { name: 'Scan food' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to inventory' }))
+    expect(screen.getByRole('button', { name: 'Scan food' })).toBeVisible()
+  })
 })
 
 describe('saving reviewed rows (US-7-T-2)', () => {

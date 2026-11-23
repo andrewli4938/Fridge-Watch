@@ -38,11 +38,15 @@ export function toReviewRows(rows: HandoffRow[]): ReviewRow[] {
   }))
 }
 
-// Shelf life is optional, but when given it must be a whole number of days, at least 1.
+// The longest shelf life a row can have (10 years). Much larger values make the server's
+// date math overflow, which fails the whole save.
+export const MAX_SHELF_LIFE_DAYS = 3650
+
+// Shelf life is optional, but when given it must be a whole number of days, from 1 to 3650.
 export function isValidShelfLife(text: string): boolean {
   const trimmed = text.trim()
   if (trimmed === '') return true
-  return /^\d+$/.test(trimmed) && Number(trimmed) >= 1
+  return /^\d+$/.test(trimmed) && Number(trimmed) >= 1 && Number(trimmed) <= MAX_SHELF_LIFE_DAYS
 }
 
 // A row has no date when the user gave neither a printed date nor an opened date.

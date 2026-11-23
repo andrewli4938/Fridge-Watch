@@ -2,7 +2,8 @@ import { useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
 import {
-  MAX_QUANTITY, hasBlankName, hasNoDate, isValidShelfLife, orderForReview, saveBlocker, toBatchItems, toReviewRows, type ReviewRow,
+  MAX_QUANTITY, MAX_SHELF_LIFE_DAYS, hasBlankName, hasNoDate, isValidShelfLife, orderForReview, saveBlocker, toBatchItems, toReviewRows,
+  type ReviewRow,
 } from '@/lib/reviewRows'
 import type { HandoffRow } from '@/pages/ScannerPage'
 import { FOOD_TYPES, type FoodCategory, type FoodType, type NewBatchItem } from '@/types/foodItem'
@@ -155,7 +156,7 @@ export function ReviewPage({ rows, onBack, onSave }: ReviewPageProps) {
                       />
                       {!shelfLifeIsValid && (
                         <p id={shelfLifeErrorId} className="mt-1 text-xs text-destructive">
-                          Enter whole days (1 or more).
+                          Enter whole days (1 to {MAX_SHELF_LIFE_DAYS}).
                         </p>
                       )}
                     </td>

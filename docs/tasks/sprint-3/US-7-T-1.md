@@ -13,12 +13,12 @@ Serves US-7 (Review and confirm inventory entries). Tapping Review on the scanne
 Spec: specs/006-review-scanned-rows/ (tasks.md T001–T023)
 
 ## Specs
-- **Inventory → scanner**: a "Scan food" button in the app header (next to Log out) shows `ScannerPage`; a "Back to inventory" button above it returns to the inventory. Logging out always lands on the login screen, and the next sign-in starts on the inventory.
+- **Inventory → scanner**: a "Scan food" button in the app header (next to Log out), shown only on the inventory, shows `ScannerPage`; a "Back to inventory" button above it returns to the inventory. Logging out always lands on the login screen, and the next sign-in starts on the inventory.
 - **Scanner → review**: `ScannerPage`'s existing `onReview(rows: HandoffRow[])` (each `{ barcode, name, category, food_type }`) opens `ReviewPage` (`frontend/src/pages/ReviewPage.tsx`, props `rows`, `onBack`) with exactly those rows.
 - **Review table**: heading "Review scanned food"; columns Name, Location, Food type, Printed date, Opened date, Shelf life (days); one table row per scanned row. Inputs are labelled `<Field> for row <n>`, where n is the display position starting at 1. For example: "Name for row 1".
 - **Starting values**: name, location (`category`) and food type come from the scan; printed date, opened date and shelf life start blank. An unfound product starts with an empty name. Any food type not in the contract's list is shown as "None".
 - **Allowed values**: Location is `fridge`, `freezer` or `unknown`. Food type is "None" or one of `dairy`, `eggs`, `meat`, `seafood`, `produce`, `leftovers`, `bread`, `drinks`, `other`. Dates are calendar dates.
-- **Shelf life**: blank, or a whole number of at least 1. Anything else (`0`, `2.5`, `-3`, `abc`, `5 days`) gets `aria-invalid="true"` and the message "Enter whole days (1 or more)."
+- **Shelf life**: blank, or a whole number from 1 to 3650 (10 years; much larger values overflow the server's date math). Anything else (`0`, `2.5`, `-3`, `abc`, `5 days`, `3651`) gets `aria-invalid="true"` and the message "Enter whole days (1 to 3650)."
 - **Remove**: each row has a "Remove row <n>" button that removes only that row. With no rows left, the screen shows "Nothing to review." and keeps the Back button.
 - **No date**: a row with no printed date and no opened date shows a "No date" badge, even when it has a shelf life.
 - **Order**: all "No date" rows come before dated rows, each group in scan order. The order updates as soon as a date is entered or cleared.
@@ -36,12 +36,12 @@ Spec: specs/006-review-scanned-rows/ (tasks.md T001–T023)
 - Existing tests keep passing.
 
 ## Acceptance criteria
-1. On the inventory, "Scan food" shows the scanner, and the scanner's "Back to inventory" returns to the inventory.
+1. On the inventory, "Scan food" shows the scanner, and the scanner's "Back to inventory" returns to the inventory. "Scan food" is not shown on the scanner or review screen.
 2. Tapping Review with scanned rows opens the review screen with one row per scanned row. Each row shows its scanned name, location and food type, with blank printed date, opened date and shelf life.
 3. A row whose product was not found shows an empty name and food type "None".
 4. Each of the six fields can be changed on any row, and changing one row leaves the other rows unchanged.
 5. Location offers exactly fridge, freezer and unknown; food type offers exactly "None" plus the nine contract food types.
-6. A shelf life of `0`, `2.5` or `abc` is marked invalid with "Enter whole days (1 or more)."; a blank shelf life or `5` is valid.
+6. A shelf life of `0`, `2.5`, `abc` or `3651` is marked invalid with "Enter whole days (1 to 3650)."; a blank shelf life, `5` or `3650` is valid.
 7. "Remove row <n>" removes only that row, and removing the last row shows "Nothing to review." with a way back.
 8. A row with neither a printed date nor an opened date shows "No date", including when it has a shelf life.
 9. Rows marked "No date" are listed before dated rows, keeping scan order within each group. Entering a date on a flagged row moves it into the dated group; clearing it moves it back.
