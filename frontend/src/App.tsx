@@ -91,7 +91,10 @@ export function App() {
         <div className="mx-auto flex max-w-3xl items-center justify-between px-5 py-3 sm:px-8">
           <span className="text-sm font-semibold tracking-tight">FridgeWatch</span>
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => setScreen('scanner')}>Scan food</Button>
+            {/* Only on the inventory: leaving the review screen this way would discard its edits. */}
+            {screen === 'inventory' && (
+              <Button variant="outline" size="sm" onClick={() => setScreen('scanner')}>Scan food</Button>
+            )}
             <LogoutButton
               onLogout={() => {
                 setIsLoggedIn(false)

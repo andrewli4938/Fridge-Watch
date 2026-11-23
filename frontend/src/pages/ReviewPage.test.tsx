@@ -94,14 +94,14 @@ describe('ReviewPage (US-7-T-1)', () => {
     render(<ReviewPage rows={[yogurt]} onBack={vi.fn()} />)
     const shelfLife = field('Shelf life (days)', 1)
     expect(shelfLife).toHaveAttribute('aria-invalid', 'false')
-    for (const bad of ['0', '2.5', 'abc']) {
+    for (const bad of ['0', '2.5', 'abc', '3651']) {
       fireEvent.change(shelfLife, { target: { value: bad } })
       expect(shelfLife).toHaveAttribute('aria-invalid', 'true')
-      expect(screen.getByText('Enter whole days (1 or more).')).toBeVisible()
+      expect(screen.getByText('Enter whole days (1 to 3650).')).toBeVisible()
     }
     fireEvent.change(shelfLife, { target: { value: '5' } })
     expect(shelfLife).toHaveAttribute('aria-invalid', 'false')
-    expect(screen.queryByText('Enter whole days (1 or more).')).not.toBeInTheDocument()
+    expect(screen.queryByText('Enter whole days (1 to 3650).')).not.toBeInTheDocument()
   })
 
   it('US-7-T-1 AC7 Remove deletes only that row', () => {
