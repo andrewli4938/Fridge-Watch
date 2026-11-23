@@ -17,8 +17,8 @@ Spec: specs/007-save-reviewed-rows/ (tasks.md T001–T018)
 - **Request**: "Save all" sends one `POST /items/batch` with `Authorization: Bearer <access_token>`. The body has one entry per row: `name` (trimmed), `category`, `food_type`, `barcode`, `printed_expiration_date`, `opened_date`, `shelf_life_days` and `quantity`. A blank date or shelf life is sent as `null`, and shelf life is sent as a whole number. Example entry: `{"name": "Greek Yogurt", "category": "fridge", "food_type": "dairy", "barcode": "111", "printed_expiration_date": "2026-12-01", "opened_date": null, "shelf_life_days": null, "quantity": 3}`.
 - **Success (`201`)**: the app shows the inventory with every returned item, one per unit of quantity, added to the items already there. Each shows the `effective_expiration_date` and `status` the server calculated.
 - **Blocked**: "Save all" is disabled while any row's name is empty or only spaces. The screen then shows "Give every row a name before saving." and that row's name field has `aria-invalid="true"`. With names fine but any invalid shelf life (US-7-T-1 rule), it is disabled with "Fix the shelf life on every row before saving." With no rows left, there is no "Save all".
-- **Failure**: on `401` the screen shows "Please sign in again to save your food." On any other failure (another status, a network error, a malformed reply, or no server configured) it shows "Could not save your food. Please try again." The message has `role="alert"`, and the user stays on the review screen with every row and edit unchanged.
-- **In progress**: from the tap until the reply, the button reads "Saving…" and is disabled.
+- **Failure**: on `401` the screen shows "Please sign in again to save your food." On any other failure (another status, a network error, a malformed or non-JSON reply, or no server configured) it shows "Could not save your food. Please try again." The message has `role="alert"`, and the user stays on the review screen with every row and edit unchanged.
+- **In progress**: from the tap until the reply, the button reads "Saving…" and is disabled, and so are every row control and "Back to inventory", so no edit is made after the request is sent. They are enabled again if the save fails.
 - Code the tests touch: `createItemsBatch()` in `frontend/src/api.ts`; `saveBlocker()` and `toBatchItems()` in `frontend/src/lib/reviewRows.ts`; the `onSave` prop of `ReviewPage`; `App`.
 
 ## Requirements
@@ -38,5 +38,5 @@ Spec: specs/007-save-reviewed-rows/ (tasks.md T001–T018)
 4. "Save all" sends a single `POST /items/batch` with the bearer token and one entry per row containing the trimmed name, location, food type, barcode, dates or `null`, shelf life as a number or `null`, and quantity.
 5. After a successful save, the inventory shows every returned item, including each copy from a quantity, with its calculated expiration date, alongside the existing items.
 6. After a failed save, the review screen keeps every row and edit, showing "Please sign in again to save your food." for a 401 and "Could not save your food. Please try again." for any other failure.
-7. While a save is in progress the button reads "Saving…" and is disabled, so tapping again sends no second request.
+7. While a save is in progress the button reads "Saving…" and is disabled, so tapping again sends no second request; the row controls and "Back to inventory" are disabled too, and are enabled again after a failed save.
 8. With no rows left on the review screen, there is no "Save all" button.

@@ -39,6 +39,11 @@ describe('isValidShelfLife', () => {
     for (const text of ['', '  ', '5', '14']) expect(isValidShelfLife(text)).toBe(true)
   })
 
+  it('US-7-T-1 AC6 accepts up to 3650 days and rejects anything longer', () => {
+    expect(isValidShelfLife('3650')).toBe(true)
+    for (const text of ['3651', '3000000', '99999999999']) expect(isValidShelfLife(text)).toBe(false)
+  })
+
   it('US-7-T-1 AC6 rejects zero, decimals, negatives and words', () => {
     for (const text of ['0', '2.5', '-3', 'abc', '5 days']) expect(isValidShelfLife(text)).toBe(false)
   })

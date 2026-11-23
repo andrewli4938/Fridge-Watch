@@ -94,14 +94,14 @@ describe('ReviewPage (US-7-T-1)', () => {
     render(<ReviewPage rows={[yogurt]} onBack={vi.fn()} onSave={vi.fn()} />)
     const shelfLife = field('Shelf life (days)', 1)
     expect(shelfLife).toHaveAttribute('aria-invalid', 'false')
-    for (const bad of ['0', '2.5', 'abc']) {
+    for (const bad of ['0', '2.5', 'abc', '3651']) {
       fireEvent.change(shelfLife, { target: { value: bad } })
       expect(shelfLife).toHaveAttribute('aria-invalid', 'true')
-      expect(screen.getByText('Enter whole days (1 or more).')).toBeVisible()
+      expect(screen.getByText('Enter whole days (1 to 3650).')).toBeVisible()
     }
     fireEvent.change(shelfLife, { target: { value: '5' } })
     expect(shelfLife).toHaveAttribute('aria-invalid', 'false')
-    expect(screen.queryByText('Enter whole days (1 or more).')).not.toBeInTheDocument()
+    expect(screen.queryByText('Enter whole days (1 to 3650).')).not.toBeInTheDocument()
   })
 
   it('US-7-T-1 AC7 Remove deletes only that row', () => {
@@ -249,6 +249,22 @@ describe('ReviewPage saving (US-7-T-2)', () => {
     expect(onSave).toHaveBeenCalledTimes(1)
     await act(async () => { finish() })
     expect(screen.getByRole('button', { name: 'Save all' })).toBeEnabled()
+  })
+
+  it('US-7-T-2 AC7 locks the rows and Back while saving, and unlocks them if the save fails', async () => {
+    let fail!: () => void
+    const onSave = vi.fn(() => new Promise<void>((_, reject) => { fail = () => reject(new Error('Could not save your food. Please try again.')) }))
+    render(<ReviewPage rows={[yogurt, peas]} onBack={vi.fn()} onSave={onSave} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Save all' }))
+    expect(field('Name', 1)).toBeDisabled()
+    expect(field('Shelf life (days)', 2)).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Remove row 1' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Increase quantity for row 1' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Back to inventory' })).toBeDisabled()
+    await act(async () => { fail() })
+    expect(field('Name', 1)).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Remove row 1' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Back to inventory' })).toBeEnabled()
   })
 })
 
