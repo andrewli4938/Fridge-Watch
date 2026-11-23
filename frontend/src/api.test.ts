@@ -162,6 +162,12 @@ describe('createItemsBatch (US-7-T-2)', () => {
     globalThis.fetch = vi.fn().mockResolvedValue(mockResponse(201, { id: 1 }))
     await expect(createItemsBatch([yogurt])).rejects.toThrow(FAILED)
 
+    // A 2xx reply whose body is not JSON (an HTML error page, an empty body).
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true, status: 201, json: async () => { throw new SyntaxError('Unexpected token <') },
+    })
+    await expect(createItemsBatch([yogurt])).rejects.toThrow(FAILED)
+
     vi.stubEnv('VITE_API_URL', '')
     await expect(createItemsBatch([yogurt])).rejects.toThrow(FAILED)
   })

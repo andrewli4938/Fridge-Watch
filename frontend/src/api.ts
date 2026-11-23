@@ -59,7 +59,13 @@ export async function createItemsBatch(items: NewBatchItem[], { token }: CreateI
   if (response.status === 401) throw new Error('Please sign in again to save your food.')
   if (!response.ok) throw new Error(SAVE_FAILED_MESSAGE)
 
-  const created: unknown = await response.json()
+  let created: unknown
+  try {
+    created = await response.json()
+  } catch {
+    // The body was not JSON, for example an HTML error page from a proxy.
+    throw new Error(SAVE_FAILED_MESSAGE)
+  }
   if (!Array.isArray(created) || !created.every(isFoodItem)) throw new Error(SAVE_FAILED_MESSAGE)
   return created
 }
