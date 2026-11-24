@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { loginUser, registerUser } from './api'
+import { createItemsBatch, loginUser, registerUser } from './api'
+import type { NewBatchItem } from '@/types/foodItem'
 
 const FALLBACK = 'Could not create your account. Please try again.'
 
@@ -110,5 +111,64 @@ describe('loginUser (US-1-T-10)', () => {
       json: async () => { throw new SyntaxError('Unexpected token') },
     } as unknown as Response)
     await expect(loginUser('sam@example.com', 'password123')).rejects.toThrow(LOGIN_FALLBACK)
+  })
+})
+
+describe('createItemsBatch (US-7-T-2)', () => {
+  const originalFetch = globalThis.fetch
+  const yogurt: NewBatchItem = {
+    name: 'Greek Yogurt', category: 'fridge', food_type: 'dairy', barcode: '111',
+    printed_expiration_date: '2026-12-01', opened_date: null, shelf_life_days: null, quantity: 2,
+  }
+  const created = {
+    id: 7, name: 'Greek Yogurt', category: 'fridge', food_type: 'dairy', barcode: '111',
+    printed_expiration_date: '2026-12-01', opened_date: null, shelf_life_days: null,
+    effective_expiration_date: '2026-12-01', status: 'fresh',
+  }
+
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', 'http://api.test')
+  })
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch
+    vi.unstubAllEnvs()
+  })
+
+  it('US-7-T-2 AC4 createItemsBatch posts the items with the token and returns the created items', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(mockResponse(201, [created, { ...created, id: 8 }]))
+    globalThis.fetch = fetchMock
+    const result = await createItemsBatch([yogurt], { token: 'abc' })
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [url, options] = fetchMock.mock.calls[0]
+    expect(url).toBe('http://api.test/items/batch')
+    expect(options.method).toBe('POST')
+    expect(options.headers).toEqual({ 'Content-Type': 'application/json', Authorization: 'Bearer abc' })
+    expect(JSON.parse(options.body)).toEqual([yogurt])
+    expect(result.map((item) => item.id)).toEqual([7, 8])
+  })
+
+  it('US-7-T-2 AC6 createItemsBatch explains a 401 and other failures', async () => {
+    const FAILED = 'Could not save your food. Please try again.'
+    globalThis.fetch = vi.fn().mockResolvedValue(mockResponse(401, { detail: 'Not authenticated' }))
+    await expect(createItemsBatch([yogurt], { token: 'old' })).rejects.toThrow('Please sign in again to save your food.')
+
+    globalThis.fetch = vi.fn().mockResolvedValue(mockResponse(500, {}))
+    await expect(createItemsBatch([yogurt])).rejects.toThrow(FAILED)
+
+    globalThis.fetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+    await expect(createItemsBatch([yogurt])).rejects.toThrow(FAILED)
+
+    globalThis.fetch = vi.fn().mockResolvedValue(mockResponse(201, { id: 1 }))
+    await expect(createItemsBatch([yogurt])).rejects.toThrow(FAILED)
+
+    // A 2xx reply whose body is not JSON (an HTML error page, an empty body).
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true, status: 201, json: async () => { throw new SyntaxError('Unexpected token <') },
+    })
+    await expect(createItemsBatch([yogurt])).rejects.toThrow(FAILED)
+
+    vi.stubEnv('VITE_API_URL', '')
+    await expect(createItemsBatch([yogurt])).rejects.toThrow(FAILED)
   })
 })

@@ -1,5 +1,5 @@
 import type { HandoffRow } from '@/pages/ScannerPage'
-import { FOOD_TYPES, type FoodCategory, type FoodType } from '@/types/foodItem'
+import { FOOD_TYPES, type FoodCategory, type FoodType, type NewBatchItem } from '@/types/foodItem'
 
 // One row on the review screen. Dates are '' (empty) or 'YYYY-MM-DD', which is what a date
 // input gives back. Shelf life is kept as the typed text so a bad value can be shown and flagged.
@@ -12,7 +12,11 @@ export interface ReviewRow {
   printed_expiration_date: string
   opened_date: string
   shelf_life_input: string
+  quantity: number
 }
+
+// The most of one item a single row can add. The server only needs at least 1.
+export const MAX_QUANTITY = 99
 
 function toFoodType(value: string | null): FoodType | null {
   const match = FOOD_TYPES.find((foodType) => foodType === value)
@@ -30,6 +34,7 @@ export function toReviewRows(rows: HandoffRow[]): ReviewRow[] {
     printed_expiration_date: '',
     opened_date: '',
     shelf_life_input: '',
+    quantity: 1,
   }))
 }
 
@@ -53,4 +58,34 @@ export function hasNoDate(row: ReviewRow): boolean {
 // Rows with no date come first. filter keeps the original order, so scan order is kept in each group.
 export function orderForReview(rows: ReviewRow[]): ReviewRow[] {
   return [...rows.filter(hasNoDate), ...rows.filter((row) => !hasNoDate(row))]
+}
+
+export function hasBlankName(row: ReviewRow): boolean {
+  return row.name.trim() === ''
+}
+
+// Why "Save all" is blocked, or null when every row is ready to save.
+export function saveBlocker(rows: ReviewRow[]): string | null {
+  if (rows.some(hasBlankName)) return 'Give every row a name before saving.'
+  if (rows.some((row) => !isValidShelfLife(row.shelf_life_input))) {
+    return 'Fix the shelf life on every row before saving.'
+  }
+  return null
+}
+
+// Turns review rows into the POST /items/batch body. Only called when saveBlocker(rows) is null.
+export function toBatchItems(rows: ReviewRow[]): NewBatchItem[] {
+  return rows.map((row) => {
+    const shelfLife = row.shelf_life_input.trim()
+    return {
+      name: row.name.trim(),
+      category: row.category,
+      food_type: row.food_type,
+      barcode: row.barcode,
+      printed_expiration_date: row.printed_expiration_date || null,
+      opened_date: row.opened_date || null,
+      shelf_life_days: shelfLife === '' ? null : Number(shelfLife),
+      quantity: row.quantity,
+    }
+  })
 }

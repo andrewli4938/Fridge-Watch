@@ -9,7 +9,7 @@ import { Register } from '@/pages/Register'
 import { ReviewPage } from '@/pages/ReviewPage'
 import { ScannerPage, type HandoffRow } from '@/pages/ScannerPage'
 import { Button } from '@/components/ui/Button'
-import { createItem, fetchItems, loginUser, registerUser } from '@/api'
+import { createItem, createItemsBatch, fetchItems, loginUser, registerUser } from '@/api'
 import { previewItems } from '@/data/previewItems'
 import type { FoodItem, NewFoodItem } from '@/types/foodItem'
 
@@ -118,7 +118,18 @@ export function App() {
           />
         </>
       )}
-      {screen === 'review' && <ReviewPage rows={reviewRows} onBack={() => setScreen('inventory')} />}
+      {screen === 'review' && (
+        <ReviewPage
+          rows={reviewRows}
+          onBack={() => setScreen('inventory')}
+          onSave={async (batch) => {
+            // A failed save throws here, and ReviewPage shows the message and keeps the edits.
+            const created = await createItemsBatch(batch, { token: token ?? undefined })
+            setItems((current) => [...current, ...created])
+            setScreen('inventory')
+          }}
+        />
+      )}
       {screen === 'inventory' && (
         <InventoryList
           items={items}

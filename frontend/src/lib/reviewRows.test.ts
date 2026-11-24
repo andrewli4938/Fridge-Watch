@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { hasNoDate, isValidShelfLife, orderForReview, toReviewRows, type ReviewRow } from '@/lib/reviewRows'
+import {
+  hasNoDate, isValidShelfLife, orderForReview, saveBlocker, toBatchItems, toReviewRows, type ReviewRow,
+} from '@/lib/reviewRows'
 
 function reviewRow(id: string, changes: Partial<ReviewRow> = {}): ReviewRow {
   return {
     id, barcode: null, name: id, category: 'fridge', food_type: null,
-    printed_expiration_date: '', opened_date: '', shelf_life_input: '', ...changes,
+    printed_expiration_date: '', opened_date: '', shelf_life_input: '', quantity: 1, ...changes,
   }
 }
 
@@ -74,5 +76,60 @@ describe('orderForReview', () => {
     const rows = [reviewRow('a'), reviewRow('b'), reviewRow('c')]
     expect(orderForReview(rows).map((row) => row.id)).toEqual(['a', 'b', 'c'])
     expect(orderForReview([])).toEqual([])
+  })
+})
+
+describe('quantity', () => {
+  it('US-7-T-2 AC1 every review row starts at quantity 1', () => {
+    const rows = toReviewRows([{ barcode: null, name: 'Milk', category: 'fridge', food_type: null }])
+    expect(rows[0].quantity).toBe(1)
+  })
+})
+
+describe('saveBlocker', () => {
+  const NAME_MESSAGE = 'Give every row a name before saving.'
+  const SHELF_LIFE_MESSAGE = 'Fix the shelf life on every row before saving.'
+
+  it('US-7-T-2 AC3 allows saving when every row is named and valid', () => {
+    expect(saveBlocker([reviewRow('a'), reviewRow('b', { shelf_life_input: '7' })])).toBeNull()
+  })
+
+  it('US-7-T-2 AC2 blocks a blank name, including one made of spaces', () => {
+    expect(saveBlocker([reviewRow('a'), reviewRow('b', { name: '' })])).toBe(NAME_MESSAGE)
+    expect(saveBlocker([reviewRow('a', { name: '   ' })])).toBe(NAME_MESSAGE)
+  })
+
+  it('US-7-T-2 AC3 blocks an invalid shelf life', () => {
+    expect(saveBlocker([reviewRow('a', { shelf_life_input: '2.5' })])).toBe(SHELF_LIFE_MESSAGE)
+  })
+
+  it('reports the name problem first when both exist', () => {
+    expect(saveBlocker([reviewRow('a', { name: '', shelf_life_input: 'abc' })])).toBe(NAME_MESSAGE)
+  })
+})
+
+describe('toBatchItems', () => {
+  it('US-7-T-2 AC4 sends trimmed names, nulls for blanks, numbers for shelf life, and the quantity', () => {
+    const rows = [
+      reviewRow('a', {
+        name: '  Greek Yogurt ', barcode: '111', food_type: 'dairy',
+        printed_expiration_date: '2026-12-01', shelf_life_input: ' 7 ', quantity: 3,
+      }),
+      reviewRow('b', { name: 'Peas', category: 'freezer', opened_date: '2026-11-20' }),
+    ]
+    expect(toBatchItems(rows)).toEqual([
+      {
+        name: 'Greek Yogurt', category: 'fridge', food_type: 'dairy', barcode: '111',
+        printed_expiration_date: '2026-12-01', opened_date: null, shelf_life_days: 7, quantity: 3,
+      },
+      {
+        name: 'Peas', category: 'freezer', food_type: null, barcode: null,
+        printed_expiration_date: null, opened_date: '2026-11-20', shelf_life_days: null, quantity: 1,
+      },
+    ])
+  })
+
+  it('gives an empty batch for no rows', () => {
+    expect(toBatchItems([])).toEqual([])
   })
 })
