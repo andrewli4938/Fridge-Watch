@@ -6,6 +6,7 @@ import { LocationPicker, type StorageLocation } from '@/components/LocationPicke
 import { ScanSessionList, type ScannedRow } from '@/components/ScanSessionList'
 import { ReviewButton } from '@/components/ReviewButton'
 import { useBarcodeDebounce } from '@/hooks/useBarcodeDebounce'
+import { UnauthorizedError } from '@/api'
 import { getProduct } from '@/services/productApi'
 
 /**
@@ -29,9 +30,15 @@ export interface HandoffRow {
 export interface ScannerPageProps {
   onScan?: (barcode: string) => void
   onReview?: (rows: HandoffRow[]) => void
+  // The sign-in token, sent with each product lookup.
+  token?: string
+  // Aborted when the user signs out; a cancelled lookup changes nothing.
+  signal?: AbortSignal
+  // Called when the server refuses the token, so the app can return to login.
+  onUnauthorized?: () => void
 }
 
-export function ScannerPage({ onScan, onReview }: ScannerPageProps) {
+export function ScannerPage({ onScan, onReview, token, signal, onUnauthorized }: ScannerPageProps) {
   const [currentLocation, setCurrentLocation] = useState<StorageLocation>('unknown')
   const [rows, setRows] = useState<ScannedRow[]>([])
   const [isCameraActive, setIsCameraActive] = useState(false)
@@ -79,7 +86,8 @@ export function ScannerPage({ onScan, onReview }: ScannerPageProps) {
       setRows((prev) => [...prev, newRow])
 
       try {
-        const product = await getProduct(trimmed)
+        const product = await getProduct(trimmed, { token, signal })
+        if (signal?.aborted) return
         setRows((prev) =>
           prev.map((row) =>
             row.id === rowId
@@ -94,6 +102,8 @@ export function ScannerPage({ onScan, onReview }: ScannerPageProps) {
           )
         )
       } catch (err: unknown) {
+        if (signal?.aborted) return
+        const isUnauthorized = err instanceof UnauthorizedError
         // 404 produces blank-name row with no error; network/other errors show non-blocking inline error
         const is404 =
           Boolean(err && typeof err === 'object' && 'status' in err && (err as { status?: number }).status === 404) ||
@@ -107,14 +117,16 @@ export function ScannerPage({ onScan, onReview }: ScannerPageProps) {
                   name: '',
                   food_type: null,
                   loading: false,
-                  error: is404 ? null : 'Lookup failed (network error)',
+                  error: is404 ? null : isUnauthorized ? 'Please log in again.' : 'Lookup failed (network error)',
                 }
               : row
           )
         )
+        // The row stops loading first, so it never spins forever if no handler is passed.
+        if (isUnauthorized) onUnauthorized?.()
       }
     },
-    [currentLocation, onScan, shouldAccept, markDecoded, triggerFlash]
+    [currentLocation, onScan, shouldAccept, markDecoded, triggerFlash, token, signal, onUnauthorized]
   )
 
   useEffect(() => {

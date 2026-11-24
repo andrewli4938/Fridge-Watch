@@ -1,7 +1,19 @@
+from collections.abc import Iterator
+
+import pytest
 from fastapi.testclient import TestClient
 
+from backend.auth import get_current_user_id
 from backend.main import SessionLocal, app
 from backend.models import FoodItem
+
+
+@pytest.fixture(autouse=True)
+def signed_in_as_user_1() -> Iterator[None]:
+    # These tests check batching, not auth; the token check is tested in test_auth_guard.py.
+    app.dependency_overrides[get_current_user_id] = lambda: 1
+    yield
+    app.dependency_overrides.pop(get_current_user_id, None)
 
 
 def test_US_9_T_1_batch_creates_separate_items_for_each_quantity() -> None:

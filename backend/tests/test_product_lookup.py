@@ -1,11 +1,22 @@
 import json
+from collections.abc import Iterator
 from unittest.mock import MagicMock, patch
 
+import pytest
 from fastapi.testclient import TestClient
 
+from backend.auth import get_current_user_id
 from backend.main import SessionLocal, app
 from backend.models import Product
 from backend.product_lookup import USER_AGENT, fetch_open_food_facts_product
+
+
+@pytest.fixture(autouse=True)
+def signed_in_as_user_1() -> Iterator[None]:
+    # These tests check product lookup, not auth; the token check is tested in test_auth_guard.py.
+    app.dependency_overrides[get_current_user_id] = lambda: 1
+    yield
+    app.dependency_overrides.pop(get_current_user_id, None)
 
 
 def _remove_cached_product(barcode: str) -> None:

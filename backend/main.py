@@ -225,7 +225,12 @@ def create_items_batch(
     return [_to_item_response(item) for item in new_items]
 
 
-@app.get("/products/{barcode}", response_model=ProductResponse)
+# Needs a valid token like /items, though product data is shared and not per user.
+@app.get(
+    "/products/{barcode}",
+    response_model=ProductResponse,
+    dependencies=[Depends(get_current_user_id)],
+)
 def get_product(
     barcode: str,
     db: Session = Depends(get_db),
