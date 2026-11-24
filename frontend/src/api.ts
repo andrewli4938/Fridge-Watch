@@ -10,13 +10,16 @@ interface FetchItemsOptions {
 
 interface CreateItemOptions {
   token?: string
+  // Cancels the request, for example when the user signs out while it is still loading.
+  signal?: AbortSignal
 }
 
-export async function createItem(item: NewFoodItem, { token }: CreateItemOptions = {}): Promise<FoodItem> {
+export async function createItem(item: NewFoodItem, { token, signal }: CreateItemOptions = {}): Promise<FoodItem> {
   const baseUrl = import.meta.env.VITE_API_URL?.replace(/\/+$/, '')
   if (!baseUrl) throw new Error('The inventory service is not configured.')
 
   const response = await fetch(`${baseUrl}/items`, {
+    signal,
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -40,13 +43,14 @@ export async function createItem(item: NewFoodItem, { token }: CreateItemOptions
 const SAVE_FAILED_MESSAGE = 'Could not save your food. Please try again.'
 
 // Saves every reviewed row in one request; a row with quantity 3 comes back as 3 items.
-export async function createItemsBatch(items: NewBatchItem[], { token }: CreateItemOptions = {}): Promise<FoodItem[]> {
+export async function createItemsBatch(items: NewBatchItem[], { token, signal }: CreateItemOptions = {}): Promise<FoodItem[]> {
   const baseUrl = import.meta.env.VITE_API_URL?.replace(/\/+$/, '')
   if (!baseUrl) throw new Error(SAVE_FAILED_MESSAGE)
 
   let response: Response
   try {
     response = await fetch(`${baseUrl}/items/batch`, {
+      signal,
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -108,7 +112,7 @@ export async function fetchItems({ signal, token }: FetchItemsOptions = {}): Pro
   return items as FoodItem[]
 }
 
-export async function markItemOpened(itemId: number, { token }: CreateItemOptions = {}): Promise<FoodItem> {
+export async function markItemOpened(itemId: number, { token, signal }: CreateItemOptions = {}): Promise<FoodItem> {
   const baseUrl = import.meta.env.VITE_API_URL?.replace(/\/+$/, '')
   if (!baseUrl) throw new Error('The inventory service is not configured.')
 
@@ -123,6 +127,7 @@ export async function markItemOpened(itemId: number, { token }: CreateItemOption
   let response: Response
   try {
     response = await fetch(`${baseUrl}/items/${itemId}`, {
+      signal,
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
@@ -146,13 +151,14 @@ export async function markItemOpened(itemId: number, { token }: CreateItemOption
 
 const DELETE_FAILED_MESSAGE = 'Could not delete item. Try again.'
 
-export async function deleteItem(itemId: number, { token }: CreateItemOptions = {}): Promise<void> {
+export async function deleteItem(itemId: number, { token, signal }: CreateItemOptions = {}): Promise<void> {
   const baseUrl = import.meta.env.VITE_API_URL?.replace(/\/+$/, '')
   if (!baseUrl) throw new Error(DELETE_FAILED_MESSAGE)
 
   let response: Response
   try {
     response = await fetch(`${baseUrl}/items/${itemId}`, {
+      signal,
       method: 'DELETE',
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     })

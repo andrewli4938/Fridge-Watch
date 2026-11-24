@@ -7,12 +7,14 @@ import { Button } from '@/components/ui/Button'
 interface DeleteButtonProps {
   itemId: number
   token?: string
+  // Aborted when the user signs out; a cancelled request changes nothing.
+  signal?: AbortSignal
   onDeleted: (itemId: number) => void
   // Called instead of showing an error when the server refuses the sign-in token.
   onUnauthorized: () => void
 }
 
-export function DeleteButton({ itemId, token, onDeleted, onUnauthorized }: DeleteButtonProps) {
+export function DeleteButton({ itemId, token, signal, onDeleted, onUnauthorized }: DeleteButtonProps) {
   const [isDeleting, setIsDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const isDeletingRef = useRef(false)
@@ -25,9 +27,11 @@ export function DeleteButton({ itemId, token, onDeleted, onUnauthorized }: Delet
     setIsDeleting(true)
 
     try {
-      await deleteItem(itemId, { token })
+      await deleteItem(itemId, { token, signal })
+      if (signal?.aborted) return
       onDeleted(itemId)
     } catch (cause) {
+      if (signal?.aborted) return
       if (cause instanceof UnauthorizedError) return onUnauthorized()
       setError('Could not delete item. Try again.')
     } finally {

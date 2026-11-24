@@ -29,18 +29,24 @@ export function App() {
   // Which signed-in screen to show, and the rows the scanner handed to the review screen.
   const [screen, setScreen] = useState<'inventory' | 'scanner' | 'review'>('inventory')
   const [reviewRows, setReviewRows] = useState<HandoffRow[]>([])
+  // Every request of this sign-in gets session.signal; signing out cancels them all, so a reply
+  // that arrives late can never change the next user's screen or sign them out.
+  const [session, setSession] = useState(() => new AbortController())
 
   // The one way back to the login page: "Log out" passes no notice, a refused request passes one.
   const signOut = useCallback((loginNotice: string | null) => {
+    session.abort()
+    setSession(new AbortController())
     setToken(null)
     setIsLoggedIn(false)
     // Clear the food so the next account to sign in never sees this one's.
     setItems(isPreview ? previewItems : [])
+    setReviewRows([])
     setError(null)
     setScreen('inventory')
     setView('login')
     setNotice(loginNotice)
-  }, [isPreview])
+  }, [isPreview, session])
   // The server refused the token (expired or invalid), so the user must sign in again.
   const handleUnauthorized = useCallback(() => signOut('Please log in again.'), [signOut])
 
@@ -122,6 +128,7 @@ export function App() {
           </div>
           <ScannerPage
             token={token ?? undefined}
+            signal={session.signal}
             onUnauthorized={handleUnauthorized}
             onReview={(rows) => {
               setReviewRows(rows)
@@ -137,11 +144,15 @@ export function App() {
           onSave={async (batch) => {
             // A failed save throws here, and ReviewPage shows the message and keeps the edits.
             // A refused token instead returns to login, and the reviewed rows are discarded.
+            const { signal } = session
             try {
-              const created = await createItemsBatch(batch, { token: token ?? undefined })
+              const created = await createItemsBatch(batch, { token: token ?? undefined, signal })
+              if (signal.aborted) return
               setItems((current) => [...current, ...created])
               setScreen('inventory')
             } catch (cause) {
+              // Cancelled by signing out: this sign-in is over, so do nothing.
+              if (signal.aborted) return
               if (cause instanceof UnauthorizedError) return handleUnauthorized()
               throw cause
             }
@@ -165,10 +176,13 @@ export function App() {
               return
             }
 
+            const { signal } = session
             try {
-              const createdItem = await createItem(newItem, { token: token ?? undefined })
+              const createdItem = await createItem(newItem, { token: token ?? undefined, signal })
+              if (signal.aborted) return
               setItems((currentItems) => [...currentItems, createdItem])
             } catch (cause) {
+              if (signal.aborted) return
               // Other failures throw on, and the add-food dialog shows the message.
               if (cause instanceof UnauthorizedError) return handleUnauthorized()
               throw cause
@@ -189,6 +203,7 @@ export function App() {
                   item={item}
                   token={token ?? undefined}
                   isPreview={isPreview}
+                  signal={session.signal}
                   onUnauthorized={handleUnauthorized}
                   onUpdated={(updated) => {
                     setItems((current) => current.map((existing) => existing.id === updated.id ? updated : existing))
@@ -199,6 +214,7 @@ export function App() {
                 <DeleteButton
                   itemId={item.id}
                   token={token ?? undefined}
+                  signal={session.signal}
                   onUnauthorized={handleUnauthorized}
                   onDeleted={(deletedId) => {
                     setItems((current) => current.filter((existing) => existing.id !== deletedId))

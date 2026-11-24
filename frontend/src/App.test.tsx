@@ -8,6 +8,7 @@ import type { FoodItem } from '@/types/foodItem'
 interface ScannerStubProps {
   onReview?: (rows: unknown[]) => void
   token?: string
+  signal?: AbortSignal
   onUnauthorized?: () => void
 }
 // The last props App gave the scanner, so tests can check the token and trigger a refused lookup.
@@ -601,5 +602,34 @@ describe('App token checks (US-1-T-11)', () => {
     const itemCalls = fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/items'))
     expect(itemCalls).toHaveLength(2)
     expect(itemCalls[1][1]?.headers).toEqual({ Authorization: 'Bearer def' })
+  })
+
+  it('US-1-T-11 AC10 a reply that arrives after logging out does not reach the next user', async () => {
+    await loadInventory()
+    const pending = deferredResponse()
+    fetchMock.mockReturnValueOnce(pending.promise)
+    actions['add food']()
+    // The add-food dialog is still open and hides the page from the accessibility tree.
+    fireEvent.click(screen.getByRole('button', { name: /log out/i, hidden: true }))
+    fetchMock.mockResolvedValueOnce(reply({ access_token: 'def', token_type: 'bearer' }))
+    fetchMock.mockResolvedValueOnce(reply([soup]))
+    await signIn()
+    await screen.findByRole('button', { name: 'Soup' })
+
+    await act(async () => { pending.resolve(reply({ ...milk, id: 9, name: 'Eggs' }, 201)) })
+
+    expect(fetchMock.mock.calls[2][1]?.signal?.aborted).toBe(true)
+    expect(screen.queryByRole('button', { name: 'Eggs' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /log out/i })).toBeVisible()
+  })
+
+  it("US-1-T-11 AC10 logging out cancels the scanner's requests", async () => {
+    await loadInventory()
+    fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+    const { signal } = scannerProps.current
+
+    fireEvent.click(screen.getByRole('button', { name: /log out/i }))
+
+    expect(signal?.aborted).toBe(true)
   })
 })

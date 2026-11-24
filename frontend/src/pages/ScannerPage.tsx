@@ -32,11 +32,13 @@ export interface ScannerPageProps {
   onReview?: (rows: HandoffRow[]) => void
   // The sign-in token, sent with each product lookup.
   token?: string
+  // Aborted when the user signs out; a cancelled lookup changes nothing.
+  signal?: AbortSignal
   // Called when the server refuses the token, so the app can return to login.
   onUnauthorized?: () => void
 }
 
-export function ScannerPage({ onScan, onReview, token, onUnauthorized }: ScannerPageProps) {
+export function ScannerPage({ onScan, onReview, token, signal, onUnauthorized }: ScannerPageProps) {
   const [currentLocation, setCurrentLocation] = useState<StorageLocation>('unknown')
   const [rows, setRows] = useState<ScannedRow[]>([])
   const [isCameraActive, setIsCameraActive] = useState(false)
@@ -84,7 +86,8 @@ export function ScannerPage({ onScan, onReview, token, onUnauthorized }: Scanner
       setRows((prev) => [...prev, newRow])
 
       try {
-        const product = await getProduct(trimmed, { token })
+        const product = await getProduct(trimmed, { token, signal })
+        if (signal?.aborted) return
         setRows((prev) =>
           prev.map((row) =>
             row.id === rowId
@@ -99,7 +102,8 @@ export function ScannerPage({ onScan, onReview, token, onUnauthorized }: Scanner
           )
         )
       } catch (err: unknown) {
-        if (err instanceof UnauthorizedError) return onUnauthorized?.()
+        if (signal?.aborted) return
+        const isUnauthorized = err instanceof UnauthorizedError
         // 404 produces blank-name row with no error; network/other errors show non-blocking inline error
         const is404 =
           Boolean(err && typeof err === 'object' && 'status' in err && (err as { status?: number }).status === 404) ||
@@ -113,14 +117,16 @@ export function ScannerPage({ onScan, onReview, token, onUnauthorized }: Scanner
                   name: '',
                   food_type: null,
                   loading: false,
-                  error: is404 ? null : 'Lookup failed (network error)',
+                  error: is404 ? null : isUnauthorized ? 'Please log in again.' : 'Lookup failed (network error)',
                 }
               : row
           )
         )
+        // The row stops loading first, so it never spins forever if no handler is passed.
+        if (isUnauthorized) onUnauthorized?.()
       }
     },
-    [currentLocation, onScan, shouldAccept, markDecoded, triggerFlash, token, onUnauthorized]
+    [currentLocation, onScan, shouldAccept, markDecoded, triggerFlash, token, signal, onUnauthorized]
   )
 
   useEffect(() => {

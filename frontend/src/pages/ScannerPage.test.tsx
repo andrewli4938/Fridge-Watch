@@ -571,4 +571,28 @@ describe('ScannerPage token checks (US-1-T-11)', () => {
     await waitFor(() => expect(onUnauthorized).toHaveBeenCalledTimes(1))
     expect(screen.queryByText('Lookup failed (network error)')).not.toBeInTheDocument()
   })
+
+  it('US-1-T-11 AC9 a refused lookup stops loading and says to log in again', async () => {
+    vi.mocked(productApi.getProduct).mockRejectedValueOnce(new UnauthorizedError('Please log in again.'))
+    render(<ScannerPage />)
+
+    enterBarcode('123456789012')
+
+    expect(await screen.findByText('Please log in again.')).toBeInTheDocument()
+  })
+
+  it('US-1-T-11 AC10 a lookup cancelled by logging out does not call onUnauthorized', async () => {
+    let reject!: (cause: unknown) => void
+    vi.mocked(productApi.getProduct).mockReturnValueOnce(new Promise((_, fail) => { reject = fail }))
+    const session = new AbortController()
+    const onUnauthorized = vi.fn()
+    render(<ScannerPage token="abc" signal={session.signal} onUnauthorized={onUnauthorized} />)
+    enterBarcode('123456789012')
+    await waitFor(() => expect(productApi.getProduct).toHaveBeenCalledWith('123456789012', { token: 'abc', signal: session.signal }))
+
+    session.abort()
+    await act(async () => { reject(new UnauthorizedError('Please log in again.')) })
+
+    expect(onUnauthorized).not.toHaveBeenCalled()
+  })
 })
