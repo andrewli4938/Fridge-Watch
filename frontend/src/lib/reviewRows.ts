@@ -89,3 +89,11 @@ export function toBatchItems(rows: ReviewRow[]): NewBatchItem[] {
     }
   })
 }
+
+// The only fields the bulk-action bar can change.
+export type BulkChanges = Partial<Pick<ReviewRow, 'category' | 'food_type' | 'opened_date'>>
+
+// Applies the same changes to every selected row; unselected rows are returned untouched.
+export function applyToSelected(rows: ReviewRow[], selectedIds: Set<string>, changes: BulkChanges): ReviewRow[] {
+  return rows.map((row) => (selectedIds.has(row.id) ? { ...row, ...changes } : row))
+}
