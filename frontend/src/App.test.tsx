@@ -5,16 +5,27 @@ import { App } from '@/App'
 import * as api from '@/api'
 import type { FoodItem } from '@/types/foodItem'
 
+interface ScannerStubProps {
+  onReview?: (rows: unknown[]) => void
+  token?: string
+  onUnauthorized?: () => void
+}
+// The last props App gave the scanner, so tests can check the token and trigger a refused lookup.
+const scannerProps = vi.hoisted(() => ({ current: {} as ScannerStubProps }))
+
 // The real scanner needs a camera; this stub only hands one row to the review screen.
 vi.mock('@/pages/ScannerPage', () => ({
-  ScannerPage: ({ onReview }: { onReview?: (rows: unknown[]) => void }) => (
-    <button
-      type="button"
-      onClick={() => onReview?.([{ barcode: '123', name: 'Yogurt', category: 'fridge', food_type: 'dairy' }])}
-    >
-      Review
-    </button>
-  ),
+  ScannerPage: (props: ScannerStubProps) => {
+    scannerProps.current = props
+    return (
+      <button
+        type="button"
+        onClick={() => props.onReview?.([{ barcode: '123', name: 'Yogurt', category: 'fridge', food_type: 'dairy' }])}
+      >
+        Review
+      </button>
+    )
+  },
 }))
 
 const milk: FoodItem = {
@@ -160,13 +171,14 @@ describe('inventory opened actions', () => {
     expect(openButton()).toBeEnabled()
   })
 
-  it.each(['http', 'network', 'unauthorized'] as const)('US-8-T-3 AC5 preserves data and supports retry after %s failure', async (failure) => {
+  // A 401 no longer shows an error here: it returns to login (US-1-T-11 AC9, specs/009-user-scoped-items FR-010).
+  it.each(['http', 'network'] as const)('US-8-T-3 AC5 preserves data and supports retry after %s failure', async (failure) => {
     await loadInventory()
     if (failure === 'network') fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
-    else fetchMock.mockResolvedValueOnce(reply({}, failure === 'unauthorized' ? 401 : 500))
+    else fetchMock.mockResolvedValueOnce(reply({}, 500))
     fireEvent.click(openButton())
     const error = await screen.findByRole('alert')
-    expect(error).toHaveTextContent(failure === 'unauthorized' ? /sign in again/i : /could not mark/i)
+    expect(error).toHaveTextContent(/could not mark/i)
     expect(within(foodRow('Milk')).getByText('Fresh')).toBeVisible()
     expect(within(foodRow('Milk')).getByText('Dec 1, 2026')).toBeVisible()
     fetchMock.mockResolvedValueOnce(reply(opened))
@@ -479,5 +491,115 @@ describe('saving reviewed rows (US-7-T-2)', () => {
     for (const name of ['Milk', 'Soup', 'Peas']) expect(screen.getByRole('button', { name })).toBeVisible()
     const yogurtRow = screen.getAllByRole('button', { name: 'Yogurt' })[0].closest('tr')!
     expect(within(yogurtRow).getByText('Dec 1, 2026')).toBeVisible()
+  })
+})
+
+describe('App token checks (US-1-T-11)', () => {
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', 'http://localhost:8000')
+    vi.stubGlobal('fetch', fetchMock)
+    fetchMock.mockReset()
+    scannerProps.current = {}
+  })
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  function deleteButton(name = 'Milk') {
+    return within(foodRow(name)).getByRole('button', { name: 'Delete' })
+  }
+
+  it('US-1-T-11 AC7 deleting an item sends the token', async () => {
+    await loadInventory()
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }))
+
+    fireEvent.click(deleteButton())
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Milk' })).not.toBeInTheDocument())
+    const [url, options] = fetchMock.mock.calls[2]
+    expect(url).toBe('http://localhost:8000/items/1')
+    expect(options?.method).toBe('DELETE')
+    expect(options?.headers).toMatchObject({ Authorization: 'Bearer abc' })
+  })
+
+  it('US-1-T-11 AC7 the scanner is given the token for barcode lookups', async () => {
+    await loadInventory()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+
+    expect(scannerProps.current.token).toBe('abc')
+  })
+
+  const refused = () => reply({ detail: 'Not authenticated' }, 401)
+
+  function expectBackAtLogin() {
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: /log out/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Milk' })).not.toBeInTheDocument()
+  }
+
+  it('US-1-T-11 AC8 a 401 loading the inventory returns to login', async () => {
+    fetchMock.mockResolvedValueOnce(reply({ access_token: 'abc', token_type: 'bearer' }))
+    fetchMock.mockResolvedValueOnce(refused())
+    render(<App />)
+
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'demo@example.com' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'demo' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByText('Please log in again.')).toBeVisible()
+    expectBackAtLogin()
+  })
+
+  const actions: Record<string, () => void> = {
+    'add food': () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Add food' }))
+      const dialog = screen.getByRole('dialog')
+      fireEvent.change(within(dialog).getByLabelText('Food name'), { target: { value: 'Eggs' } })
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Add food' }))
+    },
+    'mark opened': () => fireEvent.click(openButton()),
+    delete: () => fireEvent.click(deleteButton()),
+    // The scanner is stubbed here; ScannerPage.test.tsx checks that a refused lookup calls onUnauthorized.
+    'barcode lookup': () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+      act(() => scannerProps.current.onUnauthorized?.())
+    },
+    'save reviewed rows': () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Review' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Save all' }))
+    },
+  }
+
+  it.each(Object.keys(actions))('US-1-T-11 AC9 a 401 on %s returns to login', async (action) => {
+    await loadInventory()
+    fetchMock.mockResolvedValueOnce(refused())
+
+    actions[action]()
+
+    expect(await screen.findByText('Please log in again.')).toBeVisible()
+    expectBackAtLogin()
+  })
+
+  it('US-1-T-11 AC10 signing in after a 401 uses the new token', async () => {
+    fetchMock.mockResolvedValueOnce(reply({ access_token: 'abc', token_type: 'bearer' }))
+    fetchMock.mockResolvedValueOnce(refused())
+    fetchMock.mockResolvedValueOnce(reply({ access_token: 'def', token_type: 'bearer' }))
+    fetchMock.mockResolvedValueOnce(reply([milk]))
+    render(<App />)
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'demo@example.com' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'demo' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await screen.findByText('Please log in again.')
+
+    await signIn()
+
+    expect(await screen.findByRole('button', { name: 'Milk' })).toBeVisible()
+    const itemCalls = fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/items'))
+    expect(itemCalls).toHaveLength(2)
+    expect(itemCalls[1][1]?.headers).toEqual({ Authorization: 'Bearer def' })
   })
 })

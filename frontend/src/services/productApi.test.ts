@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { getProduct } from './productApi'
+import { UnauthorizedError } from '@/api'
 
 describe('productApi (US-9-T-5: Real Endpoint)', () => {
   const originalFetch = globalThis.fetch
@@ -53,5 +54,23 @@ describe('productApi (US-9-T-5: Real Endpoint)', () => {
     globalThis.fetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
 
     await expect(getProduct('012345678901')).rejects.toThrow('Failed to fetch')
+  })
+})
+
+describe('productApi token checks (US-1-T-11)', () => {
+  const originalFetch = globalThis.fetch
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch
+  })
+
+  it('US-1-T-11 AC9 getProduct throws UnauthorizedError on 401', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 401,
+      json: vi.fn().mockResolvedValue({ detail: 'Not authenticated' }),
+    } as unknown as Response)
+
+    await expect(getProduct('012345678901', { token: 'old' })).rejects.toBeInstanceOf(UnauthorizedError)
   })
 })

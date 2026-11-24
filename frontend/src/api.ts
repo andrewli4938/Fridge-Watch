@@ -1,5 +1,8 @@
 import type { FoodItem, NewBatchItem, NewFoodItem } from '@/types/foodItem'
 
+// Thrown on any 401 from an inventory or product call, so the app can return to login.
+export class UnauthorizedError extends Error {}
+
 interface FetchItemsOptions {
   signal?: AbortSignal
   token?: string
@@ -22,12 +25,11 @@ export async function createItem(item: NewFoodItem, { token }: CreateItemOptions
     body: JSON.stringify(item),
   })
 
+  if (response.status === 401) throw new UnauthorizedError('Please sign in again to add food.')
   if (!response.ok) {
     throw new Error(response.status === 404
       ? 'The server does not have an add-item endpoint yet.'
-      : response.status === 401
-        ? 'Please sign in again to add food.'
-        : 'Could not add food. Please try again.')
+      : 'Could not add food. Please try again.')
   }
 
   const created: unknown = await response.json()
@@ -56,7 +58,7 @@ export async function createItemsBatch(items: NewBatchItem[], { token }: CreateI
     throw new Error(SAVE_FAILED_MESSAGE)
   }
 
-  if (response.status === 401) throw new Error('Please sign in again to save your food.')
+  if (response.status === 401) throw new UnauthorizedError('Please sign in again to save your food.')
   if (!response.ok) throw new Error(SAVE_FAILED_MESSAGE)
 
   let created: unknown
@@ -91,11 +93,8 @@ export async function fetchItems({ signal, token }: FetchItemsOptions = {}): Pro
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
   })
 
-  if (!response.ok) {
-    throw new Error(response.status === 401
-      ? 'Please sign in again to view your refrigerator.'
-      : 'Could not load your food. Please try again.')
-  }
+  if (response.status === 401) throw new UnauthorizedError('Please sign in again to view your refrigerator.')
+  if (!response.ok) throw new Error('Could not load your food. Please try again.')
 
   const items: unknown = await response.json()
   if (!Array.isArray(items) || !items.every((item) =>
@@ -135,17 +134,34 @@ export async function markItemOpened(itemId: number, { token }: CreateItemOption
     throw new Error('Could not mark this item as opened. Please try again.')
   }
 
-  if (!response.ok) {
-    throw new Error(response.status === 401
-      ? 'Please sign in again to mark food as opened.'
-      : 'Could not mark this item as opened. Please try again.')
-  }
+  if (response.status === 401) throw new UnauthorizedError('Please sign in again to mark food as opened.')
+  if (!response.ok) throw new Error('Could not mark this item as opened. Please try again.')
 
   const updated: unknown = await response.json()
   if (!isFoodItem(updated) || updated.id !== itemId) {
     throw new Error('The inventory service returned an unexpected response.')
   }
   return updated
+}
+
+const DELETE_FAILED_MESSAGE = 'Could not delete item. Try again.'
+
+export async function deleteItem(itemId: number, { token }: CreateItemOptions = {}): Promise<void> {
+  const baseUrl = import.meta.env.VITE_API_URL?.replace(/\/+$/, '')
+  if (!baseUrl) throw new Error(DELETE_FAILED_MESSAGE)
+
+  let response: Response
+  try {
+    response = await fetch(`${baseUrl}/items/${itemId}`, {
+      method: 'DELETE',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    })
+  } catch {
+    throw new Error(DELETE_FAILED_MESSAGE)
+  }
+
+  if (response.status === 401) throw new UnauthorizedError(DELETE_FAILED_MESSAGE)
+  if (!response.ok) throw new Error(DELETE_FAILED_MESSAGE)
 }
 
 export interface RegisteredUser {

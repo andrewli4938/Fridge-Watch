@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { DeleteButton } from '@/components/DeleteButton'
 import { MarkAsOpenedButton } from '@/components/MarkAsOpenedButton'
@@ -9,7 +9,7 @@ import { Register } from '@/pages/Register'
 import { ReviewPage } from '@/pages/ReviewPage'
 import { ScannerPage, type HandoffRow } from '@/pages/ScannerPage'
 import { Button } from '@/components/ui/Button'
-import { createItem, createItemsBatch, fetchItems, loginUser, registerUser } from '@/api'
+import { UnauthorizedError, createItem, createItemsBatch, fetchItems, loginUser, registerUser } from '@/api'
 import { previewItems } from '@/data/previewItems'
 import type { FoodItem, NewFoodItem } from '@/types/foodItem'
 
@@ -30,6 +30,20 @@ export function App() {
   const [screen, setScreen] = useState<'inventory' | 'scanner' | 'review'>('inventory')
   const [reviewRows, setReviewRows] = useState<HandoffRow[]>([])
 
+  // The one way back to the login page: "Log out" passes no notice, a refused request passes one.
+  const signOut = useCallback((loginNotice: string | null) => {
+    setToken(null)
+    setIsLoggedIn(false)
+    // Clear the food so the next account to sign in never sees this one's.
+    setItems(isPreview ? previewItems : [])
+    setError(null)
+    setScreen('inventory')
+    setView('login')
+    setNotice(loginNotice)
+  }, [isPreview])
+  // The server refused the token (expired or invalid), so the user must sign in again.
+  const handleUnauthorized = useCallback(() => signOut('Please log in again.'), [signOut])
+
   useEffect(() => {
     if (!isLoggedIn || isPreview) return
     const controller = new AbortController()
@@ -37,16 +51,16 @@ export function App() {
     fetchItems({ signal: controller.signal, token: token ?? undefined })
       .then(setItems)
       .catch((cause: unknown) => {
-        if (!controller.signal.aborted) {
-          setError(cause instanceof Error ? cause.message : 'Could not load your food. Please try again.')
-        }
+        if (controller.signal.aborted) return
+        if (cause instanceof UnauthorizedError) handleUnauthorized()
+        else setError(cause instanceof Error ? cause.message : 'Could not load your food. Please try again.')
       })
       .finally(() => {
         if (!controller.signal.aborted) setIsLoading(false)
       })
 
     return () => controller.abort()
-  }, [isLoggedIn, isPreview, requestNumber, token])
+  }, [isLoggedIn, isPreview, requestNumber, token, handleUnauthorized])
 
   if (!isLoggedIn && view === 'register') {
     return (
@@ -73,6 +87,8 @@ export function App() {
           // The "Account created" notice is only for the sign-in right after registering.
           setNotice(null)
           setPrefillEmail('')
+          // Show the loading state, not an empty fridge, until this account's food arrives.
+          if (!isPreview) setIsLoading(true)
           setIsLoggedIn(true)
         }}
         onCreateAccount={() => {
@@ -95,13 +111,7 @@ export function App() {
             {screen === 'inventory' && (
               <Button variant="outline" size="sm" onClick={() => setScreen('scanner')}>Scan food</Button>
             )}
-            <LogoutButton
-              onLogout={() => {
-                setIsLoggedIn(false)
-                setToken(null)
-                setScreen('inventory')
-              }}
-            />
+            <LogoutButton onLogout={() => signOut(null)} />
           </div>
         </div>
       </header>
@@ -111,6 +121,8 @@ export function App() {
             <Button variant="outline" size="sm" onClick={() => setScreen('inventory')}>Back to inventory</Button>
           </div>
           <ScannerPage
+            token={token ?? undefined}
+            onUnauthorized={handleUnauthorized}
             onReview={(rows) => {
               setReviewRows(rows)
               setScreen('review')
@@ -124,9 +136,15 @@ export function App() {
           onBack={() => setScreen('inventory')}
           onSave={async (batch) => {
             // A failed save throws here, and ReviewPage shows the message and keeps the edits.
-            const created = await createItemsBatch(batch, { token: token ?? undefined })
-            setItems((current) => [...current, ...created])
-            setScreen('inventory')
+            // A refused token instead returns to login, and the reviewed rows are discarded.
+            try {
+              const created = await createItemsBatch(batch, { token: token ?? undefined })
+              setItems((current) => [...current, ...created])
+              setScreen('inventory')
+            } catch (cause) {
+              if (cause instanceof UnauthorizedError) return handleUnauthorized()
+              throw cause
+            }
           }}
         />
       )}
@@ -147,8 +165,14 @@ export function App() {
               return
             }
 
-            const createdItem = await createItem(newItem, { token: token ?? undefined })
-            setItems((currentItems) => [...currentItems, createdItem])
+            try {
+              const createdItem = await createItem(newItem, { token: token ?? undefined })
+              setItems((currentItems) => [...currentItems, createdItem])
+            } catch (cause) {
+              // Other failures throw on, and the add-food dialog shows the message.
+              if (cause instanceof UnauthorizedError) return handleUnauthorized()
+              throw cause
+            }
           }}
           isLoading={isLoading}
           error={error}
@@ -165,6 +189,7 @@ export function App() {
                   item={item}
                   token={token ?? undefined}
                   isPreview={isPreview}
+                  onUnauthorized={handleUnauthorized}
                   onUpdated={(updated) => {
                     setItems((current) => current.map((existing) => existing.id === updated.id ? updated : existing))
                   }}
@@ -173,6 +198,8 @@ export function App() {
               {!isPreview && (
                 <DeleteButton
                   itemId={item.id}
+                  token={token ?? undefined}
+                  onUnauthorized={handleUnauthorized}
                   onDeleted={(deletedId) => {
                     setItems((current) => current.filter((existing) => existing.id !== deletedId))
                   }}

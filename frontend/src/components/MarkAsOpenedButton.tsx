@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react'
 
-import { markItemOpened } from '@/api'
+import { UnauthorizedError, markItemOpened } from '@/api'
 import { Button } from '@/components/ui/Button'
 import type { FoodItem } from '@/types/foodItem'
 
@@ -9,9 +9,11 @@ interface MarkAsOpenedButtonProps {
   token?: string
   isPreview?: boolean
   onUpdated: (item: FoodItem) => void
+  // Called instead of showing an error when the server refuses the sign-in token.
+  onUnauthorized: () => void
 }
 
-export function MarkAsOpenedButton({ item, token, isPreview = false, onUpdated }: MarkAsOpenedButtonProps) {
+export function MarkAsOpenedButton({ item, token, isPreview = false, onUpdated, onUnauthorized }: MarkAsOpenedButtonProps) {
   const [isSaving, setIsSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const requestPending = useRef(false)
@@ -25,6 +27,7 @@ export function MarkAsOpenedButton({ item, token, isPreview = false, onUpdated }
     try {
       onUpdated(await markItemOpened(item.id, { token }))
     } catch (cause) {
+      if (cause instanceof UnauthorizedError) return onUnauthorized()
       setError(cause instanceof Error ? cause.message : 'Could not mark this item as opened. Please try again.')
     } finally {
       requestPending.current = false

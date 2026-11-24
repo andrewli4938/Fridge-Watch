@@ -1,6 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createItemsBatch, loginUser, registerUser } from './api'
+import {
+  UnauthorizedError,
+  createItem,
+  createItemsBatch,
+  deleteItem,
+  fetchItems,
+  loginUser,
+  markItemOpened,
+  registerUser,
+} from './api'
 import type { NewBatchItem } from '@/types/foodItem'
 
 const FALLBACK = 'Could not create your account. Please try again.'
@@ -170,5 +179,40 @@ describe('createItemsBatch (US-7-T-2)', () => {
 
     vi.stubEnv('VITE_API_URL', '')
     await expect(createItemsBatch([yogurt])).rejects.toThrow(FAILED)
+  })
+})
+
+describe('401 handling (US-1-T-11)', () => {
+  const originalFetch = globalThis.fetch
+  const milk = {
+    name: 'Milk', category: 'fridge' as const, food_type: null, barcode: null,
+    printed_expiration_date: null, opened_date: null, shelf_life_days: null,
+  }
+
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', 'http://api.test')
+    globalThis.fetch = vi.fn().mockResolvedValue(mockResponse(401, { detail: 'Not authenticated' }))
+  })
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch
+    vi.unstubAllEnvs()
+  })
+
+  it('US-1-T-11 AC8 fetchItems throws UnauthorizedError on 401', async () => {
+    await expect(fetchItems({ token: 'old' })).rejects.toBeInstanceOf(UnauthorizedError)
+  })
+
+  it('US-1-T-11 AC9 inventory calls throw UnauthorizedError on 401', async () => {
+    await expect(createItem(milk, { token: 'old' })).rejects.toBeInstanceOf(UnauthorizedError)
+    await expect(createItemsBatch([{ ...milk, quantity: 1 }], { token: 'old' })).rejects.toBeInstanceOf(UnauthorizedError)
+    await expect(markItemOpened(1, { token: 'old' })).rejects.toBeInstanceOf(UnauthorizedError)
+    await expect(deleteItem(1, { token: 'old' })).rejects.toBeInstanceOf(UnauthorizedError)
+  })
+
+  it('US-1-T-11 AC9 other failures are not UnauthorizedError', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue(mockResponse(500, {}))
+    await expect(fetchItems()).rejects.not.toBeInstanceOf(UnauthorizedError)
+    await expect(deleteItem(1)).rejects.not.toBeInstanceOf(UnauthorizedError)
   })
 })

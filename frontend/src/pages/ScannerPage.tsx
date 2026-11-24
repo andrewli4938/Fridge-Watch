@@ -6,6 +6,7 @@ import { LocationPicker, type StorageLocation } from '@/components/LocationPicke
 import { ScanSessionList, type ScannedRow } from '@/components/ScanSessionList'
 import { ReviewButton } from '@/components/ReviewButton'
 import { useBarcodeDebounce } from '@/hooks/useBarcodeDebounce'
+import { UnauthorizedError } from '@/api'
 import { getProduct } from '@/services/productApi'
 
 /**
@@ -29,9 +30,13 @@ export interface HandoffRow {
 export interface ScannerPageProps {
   onScan?: (barcode: string) => void
   onReview?: (rows: HandoffRow[]) => void
+  // The sign-in token, sent with each product lookup.
+  token?: string
+  // Called when the server refuses the token, so the app can return to login.
+  onUnauthorized?: () => void
 }
 
-export function ScannerPage({ onScan, onReview }: ScannerPageProps) {
+export function ScannerPage({ onScan, onReview, token, onUnauthorized }: ScannerPageProps) {
   const [currentLocation, setCurrentLocation] = useState<StorageLocation>('unknown')
   const [rows, setRows] = useState<ScannedRow[]>([])
   const [isCameraActive, setIsCameraActive] = useState(false)
@@ -79,7 +84,7 @@ export function ScannerPage({ onScan, onReview }: ScannerPageProps) {
       setRows((prev) => [...prev, newRow])
 
       try {
-        const product = await getProduct(trimmed)
+        const product = await getProduct(trimmed, { token })
         setRows((prev) =>
           prev.map((row) =>
             row.id === rowId
@@ -94,6 +99,7 @@ export function ScannerPage({ onScan, onReview }: ScannerPageProps) {
           )
         )
       } catch (err: unknown) {
+        if (err instanceof UnauthorizedError) return onUnauthorized?.()
         // 404 produces blank-name row with no error; network/other errors show non-blocking inline error
         const is404 =
           Boolean(err && typeof err === 'object' && 'status' in err && (err as { status?: number }).status === 404) ||
@@ -114,7 +120,7 @@ export function ScannerPage({ onScan, onReview }: ScannerPageProps) {
         )
       }
     },
-    [currentLocation, onScan, shouldAccept, markDecoded, triggerFlash]
+    [currentLocation, onScan, shouldAccept, markDecoded, triggerFlash, token, onUnauthorized]
   )
 
   useEffect(() => {
