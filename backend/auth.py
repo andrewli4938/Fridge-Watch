@@ -3,7 +3,13 @@ import re
 from datetime import datetime, timedelta, timezone
 
 import jwt
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pwdlib import PasswordHash
+from sqlalchemy.orm import Session
+
+from backend.database import get_db
+from backend.models import User
 
 # Registration rules and messages, copied from docs/api-contract.md (Auth -> POST /auth/register).
 # name@domain.tld: the domain is dot-separated parts, none of them empty, so no
@@ -51,16 +57,55 @@ def verify_password(password: str, password_hash: str) -> bool:
     return password_hasher.verify(password, password_hash)
 
 
-def create_access_token(user_id: int) -> str:
+def _secret_key() -> str:
     secret_key = os.getenv("SECRET_KEY")
     if not secret_key:
         raise RuntimeError("SECRET_KEY environment variable is not set.")
+    return secret_key
+
+
+def create_access_token(user_id: int) -> str:
     expires_at = datetime.now(timezone.utc) + ACCESS_TOKEN_LIFETIME
-    return jwt.encode({"sub": str(user_id), "exp": expires_at}, secret_key, algorithm=TOKEN_ALGORITHM)
+    return jwt.encode({"sub": str(user_id), "exp": expires_at}, _secret_key(), algorithm=TOKEN_ALGORITHM)
 
 
-# Andrew: replace the body of get_current_user_id() with real JWT logic when login is ready.
+# Token check rules, copied from docs/api-contract.md (Auth -> Every /items and /products request).
+NOT_AUTHENTICATED_MESSAGE = "Not authenticated"
 
 
-def get_current_user_id() -> int:
-    return 1
+def read_access_token(token: str) -> int | None:
+    """Return the user id in a valid token, or None if the token is not valid."""
+    # Read the key first, so a missing key is an error instead of "not valid".
+    secret_key = _secret_key()
+    try:
+        # InvalidTokenError covers a bad signature, an expired token, garbage and missing claims.
+        claims = jwt.decode(
+            token, secret_key, algorithms=[TOKEN_ALGORITHM], options={"require": ["exp", "sub"]}
+        )
+    except jwt.InvalidTokenError:
+        return None
+    try:
+        return int(claims["sub"])
+    except ValueError:
+        return None
+
+
+# A missing header, a scheme other than Bearer, or "Bearer" with nothing after it all come back as
+# None (auto_error=False), so they get the contract's 401 below instead of FastAPI's default.
+bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def get_current_user_id(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> int:
+    """The id of the user whose token came with the request, or a 401."""
+    user_id = read_access_token(credentials.credentials) if credentials else None
+    # A well-signed token for a deleted user must not reach the item routes.
+    if user_id is None or db.get(User, user_id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=NOT_AUTHENTICATED_MESSAGE,
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return user_id
