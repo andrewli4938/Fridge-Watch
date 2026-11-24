@@ -644,6 +644,8 @@ describe('App staying signed in (US-1-T-12)', () => {
   })
   afterEach(() => {
     cleanup()
+    // Removes the storage-blocking spies even when a test fails before its last line.
+    vi.restoreAllMocks()
     vi.unstubAllGlobals()
     vi.unstubAllEnvs()
   })
@@ -740,6 +742,18 @@ describe('App staying signed in (US-1-T-12)', () => {
     expect(localStorage.getItem(SAVED)).toBeNull()
   })
 
+  it('US-1-T-12 AC7 a refused old token does not wipe a newer one saved by another tab', async () => {
+    await loadInventory()
+    // Another tab signs in again and saves a newer token while this tab still holds 'abc'.
+    localStorage.setItem(SAVED, 'newer')
+    fetchMock.mockResolvedValueOnce(reply({ detail: 'Not authenticated' }, 401))
+
+    fireEvent.click(within(foodRow('Milk')).getByRole('button', { name: 'Delete' }))
+
+    expect(await screen.findByText('Please log in again.')).toBeVisible()
+    expect(localStorage.getItem(SAVED)).toBe('newer')
+  })
+
   it('US-1-T-12 AC8 an unreachable server keeps the saved token', async () => {
     localStorage.setItem(SAVED, 'saved')
     fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
@@ -766,14 +780,11 @@ describe('App staying signed in (US-1-T-12)', () => {
 
   it('US-1-T-12 AC9 sign-in still works when the browser blocks storage', async () => {
     const blocked = () => { throw new DOMException('blocked', 'SecurityError') }
-    const spies = [
-      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked),
-      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked),
-    ]
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked)
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked)
 
     await loadInventory()
 
     expect(screen.getByRole('button', { name: 'Milk' })).toBeVisible()
-    for (const spy of spies) spy.mockRestore()
   })
 })

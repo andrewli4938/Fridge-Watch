@@ -27,6 +27,16 @@ describe('savedToken (US-1-T-12)', () => {
     expect(localStorage.getItem(KEY)).toBeNull()
   })
 
+  it('US-1-T-12 AC7 clearing an old token leaves a newer one in place', () => {
+    saveToken('newer')
+
+    clearSavedToken('old')
+    expect(readSavedToken()).toBe('newer')
+
+    clearSavedToken('newer')
+    expect(readSavedToken()).toBeNull()
+  })
+
   it('US-1-T-12 AC9 nothing saved or an empty value reads as null', () => {
     expect(readSavedToken()).toBeNull()
 

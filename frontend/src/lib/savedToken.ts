@@ -20,8 +20,11 @@ export function saveToken(token: string): void {
   }
 }
 
-export function clearSavedToken(): void {
+// With `onlyIf`, the token is removed only if it is still that one: another tab may have
+// signed in again and saved a newer token, which a refused old token must not wipe.
+export function clearSavedToken(onlyIf?: string): void {
   try {
+    if (onlyIf !== undefined && localStorage.getItem(SAVED_TOKEN_KEY) !== onlyIf) return
     localStorage.removeItem(SAVED_TOKEN_KEY)
   } catch {
     // Storage cannot be reached, so nothing was saved there to clear.

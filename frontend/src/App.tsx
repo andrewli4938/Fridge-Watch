@@ -39,8 +39,10 @@ export function App() {
   const signOut = useCallback((loginNotice: string | null) => {
     session.abort()
     setSession(new AbortController())
-    // Log out and every refused request forget the saved sign-in here, so a reload shows login.
-    clearSavedToken()
+    // Forget the saved sign-in so a reload shows login. "Log out" always forgets it; a refused
+    // request forgets only this tab's token, never a newer one another tab has saved since.
+    if (loginNotice === null) clearSavedToken()
+    else if (token !== null) clearSavedToken(token)
     setToken(null)
     setIsLoggedIn(false)
     // Clear the food so the next account to sign in never sees this one's.
@@ -50,7 +52,7 @@ export function App() {
     setScreen('inventory')
     setView('login')
     setNotice(loginNotice)
-  }, [isPreview, session])
+  }, [isPreview, session, token])
   // The server refused the token (expired or invalid), so the user must sign in again.
   const handleUnauthorized = useCallback(() => signOut('Please log in again.'), [signOut])
 
