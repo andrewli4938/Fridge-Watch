@@ -53,7 +53,7 @@ description: "Task list for Stay Logged In Until You Log Out (US-1-T-12)"
 
 **Purpose**: Keep tests independent once sign-in is saved.
 
-- [ ] T001 In `frontend/src/test/setup.ts`, add `afterEach(() => localStorage.clear())` (import `afterEach` from `vitest`) with a comment: jsdom keeps `localStorage` for the whole file, so one test's sign-in would sign the next test in. Run `npm run test -- --run`; everything still passes.
+- [X] T001 In `frontend/src/test/setup.ts`, add `afterEach(() => localStorage.clear())` (import `afterEach` from `vitest`) with a comment: jsdom keeps `localStorage` for the whole file, so one test's sign-in would sign the next test in. Run `npm run test -- --run`; everything still passes.
 
 ---
 
@@ -61,12 +61,12 @@ description: "Task list for Stay Logged In Until You Log Out (US-1-T-12)"
 
 **Purpose**: The only code that touches storage, with the "never throws" rule tested once.
 
-- [ ] T002 [P] Write failing tests in a new `frontend/src/lib/savedToken.test.ts`:
+- [X] T002 [P] Write failing tests in a new `frontend/src/lib/savedToken.test.ts`:
   - `it('US-1-T-12 AC5 saveToken saves and readSavedToken reads it back')`: `saveToken('abc')` → `readSavedToken()` is `'abc'` and `localStorage.getItem('fridgewatch.accessToken')` is `'abc'`; `saveToken('def')` replaces it.
   - `it('US-1-T-12 AC4 clearSavedToken removes it')`: after `saveToken('abc')`, `clearSavedToken()` → `readSavedToken()` is `null`.
   - `it('US-1-T-12 AC9 nothing saved or an empty value reads as null')` (edge case): empty storage → `null`; `localStorage.setItem('fridgewatch.accessToken', '')` → `null`.
   - `it('US-1-T-12 AC9 blocked storage never throws')` (edge case): `vi.spyOn(Storage.prototype, 'getItem' | 'setItem' | 'removeItem').mockImplementation(() => { throw new DOMException('blocked', 'SecurityError') })`; `readSavedToken()` returns `null`, and `saveToken('abc')` and `clearSavedToken()` do not throw. Restore the spies afterwards (`vi.restoreAllMocks()`).
-- [ ] T003 Create `frontend/src/lib/savedToken.ts` (makes T002 pass):
+- [X] T003 Create `frontend/src/lib/savedToken.ts` (makes T002 pass):
   - `const SAVED_TOKEN_KEY = 'fridgewatch.accessToken'` and a top comment: the token is kept until Log out or a refused request (US-1-T-12); some browsers throw on storage access, so every call is wrapped and a failure just means "not saved".
   - `export function readSavedToken(): string | null`: `try { return localStorage.getItem(SAVED_TOKEN_KEY) || null } catch { return null }`.
   - `export function saveToken(token: string): void`: `try { localStorage.setItem(SAVED_TOKEN_KEY, token) } catch { /* not saved: still signed in until reload */ }`.
@@ -84,7 +84,7 @@ description: "Task list for Stay Logged In Until You Log Out (US-1-T-12)"
 
 ### Tests for User Story 1 (write first, confirm they fail)
 
-- [ ] T004 [US1] In `frontend/src/App.test.tsx`, add a `describe('App staying signed in (US-1-T-12)')` block with the `beforeEach`/`afterEach` from "Conventions", then:
+- [X] T004 [US1] In `frontend/src/App.test.tsx`, add a `describe('App staying signed in (US-1-T-12)')` block with the `beforeEach`/`afterEach` from "Conventions", then:
   - `it('US-1-T-12 AC1 a reload after signing in shows the inventory with the saved token')`: `loadInventory()` (token `abc`); `cleanup()`; `fetchMock.mockResolvedValueOnce(reply([milk]))`; `render(<App />)`; the `Milk` button appears, `Sign in` is not shown, and the last `/items` call has `headers` `{ Authorization: 'Bearer abc' }`. No `/auth/login` call after the reload.
   - `it('US-1-T-12 AC2 with nothing saved the app opens on the login page')`: `render(<App />)`; `Sign in` is shown and `fetchMock` was not called.
   - `it('US-1-T-12 AC3 a saved token opens on the loading inventory, not the login page')`: `localStorage.setItem('fridgewatch.accessToken', 'saved')`; `fetchMock.mockReturnValueOnce(deferredResponse().promise)` (never answers); `render(<App />)`; `Loading your food…` and the `My refrigerator` heading are shown immediately, `Sign in` is not.
@@ -92,7 +92,7 @@ description: "Task list for Stay Logged In Until You Log Out (US-1-T-12)"
 
 ### Implementation for User Story 1
 
-- [ ] T005 [US1] In `frontend/src/App.tsx`:
+- [X] T005 [US1] In `frontend/src/App.tsx`:
   - `import { clearSavedToken, readSavedToken, saveToken } from '@/lib/savedToken'`.
   - Replace `const [isLoggedIn, setIsLoggedIn] = useState(false)` and the token line (and its "kept in memory only" comment) with: `// The access token from sign-in, saved in the browser until Log out or a refused request (US-1-T-12).` `const [token, setToken] = useState<string | null>(() => (isPreview ? null : readSavedToken()))` and then `const [isLoggedIn, setIsLoggedIn] = useState(token !== null)`. Keep `isLoading` starting as `!isPreview`, so a saved token shows the loading state.
   - In the `Login` `onSubmit`: when not preview, `const newToken = await loginUser(email, password)`, then `saveToken(newToken)` and `setToken(newToken)`.
@@ -110,12 +110,12 @@ description: "Task list for Stay Logged In Until You Log Out (US-1-T-12)"
 
 ### Tests for User Story 2 (write first, confirm they fail)
 
-- [ ] T006 [US2] Add to the `App staying signed in (US-1-T-12)` block in `frontend/src/App.test.tsx`:
+- [X] T006 [US2] Add to the `App staying signed in (US-1-T-12)` block in `frontend/src/App.test.tsx`:
   - `it('US-1-T-12 AC4 logging out forgets the token, so a reload shows the login page')`: `loadInventory()`; click `Log out`; `localStorage.getItem('fridgewatch.accessToken')` is `null`; record `fetchMock.mock.calls.length`; `cleanup()`; `render(<App />)`; `Sign in` is shown and no new fetch call was made.
 
 ### Implementation for User Story 2
 
-- [ ] T007 [US2] In `frontend/src/App.tsx` `signOut()`, call `clearSavedToken()` next to `setToken(null)`, with a comment: Log out and every refused request forget the saved sign-in here. T006 passes.
+- [X] T007 [US2] In `frontend/src/App.tsx` `signOut()`, call `clearSavedToken()` next to `setToken(null)`, with a comment: Log out and every refused request forget the saved sign-in here. T006 passes.
 
 **Checkpoint**: AC1–AC4 pass.
 
@@ -129,7 +129,7 @@ description: "Task list for Stay Logged In Until You Log Out (US-1-T-12)"
 
 ### Tests for User Story 3 (write first)
 
-- [ ] T008 [US3] Add to the `App staying signed in (US-1-T-12)` block in `frontend/src/App.test.tsx`:
+- [X] T008 [US3] Add to the `App staying signed in (US-1-T-12)` block in `frontend/src/App.test.tsx`:
   - `it('US-1-T-12 AC6 a refused saved token opens on login and is forgotten')`: `localStorage.setItem('fridgewatch.accessToken', 'expired')`; `/items` → `reply({ detail: 'Not authenticated' }, 401)`; `render(<App />)`; `Please log in again.` is shown and the key is `null`; `cleanup()`; `render(<App />)`; `Sign in` is shown, `Please log in again.` is not, and no new fetch call was made.
   - `it('US-1-T-12 AC7 a later 401 also forgets the saved token')`: `loadInventory()`; the next request (add food via the `Add food` dialog) answers `401`; `Please log in again.` is shown and the key is `null`.
   - `it('US-1-T-12 AC8 an unreachable server keeps the saved token')`: key `'saved'`; first `/items` → `mockRejectedValueOnce(new TypeError('Failed to fetch'))`; `render(<App />)`; the load error and `Try again` are shown and the key is still `'saved'`; `/items` → `[milk]`; click `Try again`; `Milk` appears and that call sent `Authorization: 'Bearer saved'`.
@@ -137,7 +137,7 @@ description: "Task list for Stay Logged In Until You Log Out (US-1-T-12)"
 
 ### Implementation for User Story 3
 
-- [ ] T009 [US3] No new code path: confirm the `401` on opening reaches `signOut('Please log in again.')` through the existing `fetchItems` → `UnauthorizedError` → `handleUnauthorized()` chain in `frontend/src/App.tsx`, and that the network-error branch only calls `setError`. If T008 shows a gap, fix it in `App.tsx` only.
+- [X] T009 [US3] No new code path: confirm the `401` on opening reaches `signOut('Please log in again.')` through the existing `fetchItems` → `UnauthorizedError` → `handleUnauthorized()` chain in `frontend/src/App.tsx`, and that the network-error branch only calls `setError`. If T008 shows a gap, fix it in `App.tsx` only.
 
 **Checkpoint**: AC1–AC8 pass.
 
@@ -145,11 +145,11 @@ description: "Task list for Stay Logged In Until You Log Out (US-1-T-12)"
 
 ## Phase 6: Polish & verification
 
-- [ ] T010 [P] Add `it('US-1-T-12 AC10 preview mode saves no token')` to the `App staying signed in (US-1-T-12)` block: `vi.stubEnv('VITE_API_URL', '')`; `render(<App />)`; `signIn()`; `localStorage.getItem('fridgewatch.accessToken')` is `null` and `fetchMock` was not called. It should pass already (preview skips `loginUser`); confirm it fails if `saveToken` is called unconditionally.
-- [ ] T011 Update the comment above `const [session, setSession]` or any other comment in `frontend/src/App.tsx` that still says the token is kept in memory only.
-- [ ] T012 Run the full checks: `cd frontend && npm run lint && npm run typecheck && npm run test -- --run && npm run build`, and `.venv/bin/python -m pytest backend/tests -q` from the repo root (backend unchanged). Fix anything that fails without weakening a test.
-- [ ] T013 Walk through `specs/010-stay-logged-in/quickstart.md` "Manual check" steps 1–7 and note the result in the PR, including the `localStorage` trade-off from research R1.
-- [ ] T014 Confirm each AC1–AC10 above has at least one test whose name starts with `US-1-T-12`, and that each fails with its implementation removed (constitution III, AGENTS.md rule 4).
+- [X] T010 [P] Add `it('US-1-T-12 AC10 preview mode saves no token')` to the `App staying signed in (US-1-T-12)` block: `vi.stubEnv('VITE_API_URL', '')`; `render(<App />)`; `signIn()`; `localStorage.getItem('fridgewatch.accessToken')` is `null` and `fetchMock` was not called. It should pass already (preview skips `loginUser`); confirm it fails if `saveToken` is called unconditionally.
+- [X] T011 Update the comment above `const [session, setSession]` or any other comment in `frontend/src/App.tsx` that still says the token is kept in memory only.
+- [X] T012 Run the full checks: `cd frontend && npm run lint && npm run typecheck && npm run test -- --run && npm run build`, and `.venv/bin/python -m pytest backend/tests -q` from the repo root (backend unchanged). Fix anything that fails without weakening a test.
+- [X] T013 Walk through `specs/010-stay-logged-in/quickstart.md` "Manual check" steps 1–7 and note the result in the PR, including the `localStorage` trade-off from research R1. _(Checked by hand in the browser on 2026-11-24.)_
+- [X] T014 Confirm each AC1–AC10 above has at least one test whose name starts with `US-1-T-12`, and that each fails with its implementation removed (constitution III, AGENTS.md rule 4). _(Done 2026-11-24. Added `US-1-T-12 AC9 sign-in still works when the browser blocks storage` to `App.test.tsx`, because the helper tests alone did not cover sign-in. Removing `clearSavedToken()` from `signOut()` fails AC4, AC6 and AC7; clearing on a network error fails AC8; saving in preview fails AC10; an unwrapped `saveToken` fails AC9. AC2 passes before and after: it guards against signing in with nothing saved.)_
 
 ---
 
