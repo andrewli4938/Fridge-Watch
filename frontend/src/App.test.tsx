@@ -633,3 +633,158 @@ describe('App token checks (US-1-T-11)', () => {
     expect(signal?.aborted).toBe(true)
   })
 })
+
+describe('App staying signed in (US-1-T-12)', () => {
+  const SAVED = 'fridgewatch.accessToken'
+
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', 'http://localhost:8000')
+    vi.stubGlobal('fetch', fetchMock)
+    fetchMock.mockReset()
+  })
+  afterEach(() => {
+    cleanup()
+    // Removes the storage-blocking spies even when a test fails before its last line.
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  // A page reload: throw away the rendered app and start a new one, which reads the browser's storage.
+  function reload() {
+    cleanup()
+    render(<App />)
+  }
+  function itemCalls() {
+    return fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/items'))
+  }
+
+  it('US-1-T-12 AC1 a reload after signing in shows the inventory with the saved token', async () => {
+    await loadInventory()
+    fetchMock.mockResolvedValueOnce(reply([milk]))
+
+    reload()
+
+    expect(await screen.findByRole('button', { name: 'Milk' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Sign in' })).not.toBeInTheDocument()
+    expect(itemCalls().at(-1)?.[1]?.headers).toEqual({ Authorization: 'Bearer abc' })
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/auth/login'))).toHaveLength(1)
+  })
+
+  it('US-1-T-12 AC2 with nothing saved the app opens on the login page', () => {
+    render(<App />)
+
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeVisible()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('US-1-T-12 AC3 a saved token opens on the loading inventory, not the login page', () => {
+    localStorage.setItem(SAVED, 'saved')
+    fetchMock.mockReturnValueOnce(deferredResponse().promise)
+
+    render(<App />)
+
+    expect(screen.getByRole('heading', { name: 'My refrigerator' })).toBeVisible()
+    expect(screen.getByText('Loading your food…')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Sign in' })).not.toBeInTheDocument()
+  })
+
+  it('US-1-T-12 AC5 signing in replaces the saved token', async () => {
+    localStorage.setItem(SAVED, 'old')
+    fetchMock.mockResolvedValueOnce(reply({ detail: 'Not authenticated' }, 401))
+    render(<App />)
+    await screen.findByText('Please log in again.')
+    fetchMock.mockResolvedValueOnce(reply({ access_token: 'def', token_type: 'bearer' }))
+    fetchMock.mockResolvedValueOnce(reply([milk]))
+
+    await signIn()
+
+    expect(localStorage.getItem(SAVED)).toBe('def')
+  })
+
+  it('US-1-T-12 AC4 logging out forgets the token, so a reload shows the login page', async () => {
+    await loadInventory()
+
+    fireEvent.click(screen.getByRole('button', { name: /log out/i }))
+
+    expect(localStorage.getItem(SAVED)).toBeNull()
+    const callsBefore = fetchMock.mock.calls.length
+    reload()
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeVisible()
+    expect(fetchMock.mock.calls.length).toBe(callsBefore)
+  })
+
+  it('US-1-T-12 AC6 a refused saved token opens on login and is forgotten', async () => {
+    localStorage.setItem(SAVED, 'expired')
+    fetchMock.mockResolvedValueOnce(reply({ detail: 'Not authenticated' }, 401))
+
+    render(<App />)
+
+    expect(await screen.findByText('Please log in again.')).toBeVisible()
+    expect(localStorage.getItem(SAVED)).toBeNull()
+    const callsBefore = fetchMock.mock.calls.length
+    reload()
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeVisible()
+    expect(screen.queryByText('Please log in again.')).not.toBeInTheDocument()
+    expect(fetchMock.mock.calls.length).toBe(callsBefore)
+  })
+
+  it('US-1-T-12 AC7 a later 401 also forgets the saved token', async () => {
+    await loadInventory()
+    fetchMock.mockResolvedValueOnce(reply({ detail: 'Not authenticated' }, 401))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add food' }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText('Food name'), { target: { value: 'Eggs' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add food' }))
+
+    expect(await screen.findByText('Please log in again.')).toBeVisible()
+    expect(localStorage.getItem(SAVED)).toBeNull()
+  })
+
+  it('US-1-T-12 AC7 a refused old token does not wipe a newer one saved by another tab', async () => {
+    await loadInventory()
+    // Another tab signs in again and saves a newer token while this tab still holds 'abc'.
+    localStorage.setItem(SAVED, 'newer')
+    fetchMock.mockResolvedValueOnce(reply({ detail: 'Not authenticated' }, 401))
+
+    fireEvent.click(within(foodRow('Milk')).getByRole('button', { name: 'Delete' }))
+
+    expect(await screen.findByText('Please log in again.')).toBeVisible()
+    expect(localStorage.getItem(SAVED)).toBe('newer')
+  })
+
+  it('US-1-T-12 AC8 an unreachable server keeps the saved token', async () => {
+    localStorage.setItem(SAVED, 'saved')
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    render(<App />)
+
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    expect(localStorage.getItem(SAVED)).toBe('saved')
+    fetchMock.mockResolvedValueOnce(reply([milk]))
+    fireEvent.click(retry)
+
+    expect(await screen.findByRole('button', { name: 'Milk' })).toBeVisible()
+    expect(itemCalls().at(-1)?.[1]?.headers).toEqual({ Authorization: 'Bearer saved' })
+  })
+
+  it('US-1-T-12 AC10 preview mode saves no token', async () => {
+    vi.stubEnv('VITE_API_URL', '')
+    render(<App />)
+
+    await signIn()
+
+    expect(localStorage.getItem(SAVED)).toBeNull()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('US-1-T-12 AC9 sign-in still works when the browser blocks storage', async () => {
+    const blocked = () => { throw new DOMException('blocked', 'SecurityError') }
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked)
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked)
+
+    await loadInventory()
+
+    expect(screen.getByRole('button', { name: 'Milk' })).toBeVisible()
+  })
+})

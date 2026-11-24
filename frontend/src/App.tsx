@@ -11,13 +11,15 @@ import { ScannerPage, type HandoffRow } from '@/pages/ScannerPage'
 import { Button } from '@/components/ui/Button'
 import { UnauthorizedError, createItem, createItemsBatch, fetchItems, loginUser, registerUser } from '@/api'
 import { previewItems } from '@/data/previewItems'
+import { clearSavedToken, readSavedToken, saveToken } from '@/lib/savedToken'
 import type { FoodItem, NewFoodItem } from '@/types/foodItem'
 
 export function App() {
   const isPreview = import.meta.env.DEV && !import.meta.env.VITE_API_URL
-  const [isLoggedIn, setIsLoggedIn] = useState(false)
-  // The access token from sign-in, kept in memory only (a reload signs the user out).
-  const [token, setToken] = useState<string | null>(null)
+  // The access token from sign-in, saved in the browser until Log out or a refused request
+  // (US-1-T-12). A saved token signs the user straight back in when the page reloads.
+  const [token, setToken] = useState<string | null>(() => (isPreview ? null : readSavedToken()))
+  const [isLoggedIn, setIsLoggedIn] = useState(token !== null)
   const [items, setItems] = useState<FoodItem[]>(isPreview ? previewItems : [])
   const [isLoading, setIsLoading] = useState(!isPreview)
   const [error, setError] = useState<string | null>(null)
@@ -37,6 +39,10 @@ export function App() {
   const signOut = useCallback((loginNotice: string | null) => {
     session.abort()
     setSession(new AbortController())
+    // Forget the saved sign-in so a reload shows login. "Log out" always forgets it; a refused
+    // request forgets only this tab's token, never a newer one another tab has saved since.
+    if (loginNotice === null) clearSavedToken()
+    else if (token !== null) clearSavedToken(token)
     setToken(null)
     setIsLoggedIn(false)
     // Clear the food so the next account to sign in never sees this one's.
@@ -46,7 +52,7 @@ export function App() {
     setScreen('inventory')
     setView('login')
     setNotice(loginNotice)
-  }, [isPreview, session])
+  }, [isPreview, session, token])
   // The server refused the token (expired or invalid), so the user must sign in again.
   const handleUnauthorized = useCallback(() => signOut('Please log in again.'), [signOut])
 
@@ -89,7 +95,11 @@ export function App() {
         onSubmit={async (email, password) => {
           // Preview mode has no server, so it signs in without a token.
           // A refused sign-in throws here, and Login shows the message.
-          if (!isPreview) setToken(await loginUser(email, password))
+          if (!isPreview) {
+            const newToken = await loginUser(email, password)
+            saveToken(newToken)
+            setToken(newToken)
+          }
           // The "Account created" notice is only for the sign-in right after registering.
           setNotice(null)
           setPrefillEmail('')
