@@ -5,6 +5,18 @@ import { App } from '@/App'
 import * as api from '@/api'
 import type { FoodItem } from '@/types/foodItem'
 
+// The real scanner needs a camera; this stub only hands one row to the review screen.
+vi.mock('@/pages/ScannerPage', () => ({
+  ScannerPage: ({ onReview }: { onReview?: (rows: unknown[]) => void }) => (
+    <button
+      type="button"
+      onClick={() => onReview?.([{ barcode: '123', name: 'Yogurt', category: 'fridge', food_type: 'dairy' }])}
+    >
+      Review
+    </button>
+  ),
+}))
+
 const milk: FoodItem = {
   id: 1, name: 'Milk', category: 'fridge', printed_expiration_date: '2026-12-01',
   opened_date: null, shelf_life_days: 3, effective_expiration_date: '2026-12-01', status: 'fresh',
@@ -367,5 +379,56 @@ describe('App sign-in (US-1-T-10)', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not sign in. Please try again.')
     expect(screen.queryByRole('button', { name: /log out/i })).not.toBeInTheDocument()
+  })
+})
+
+describe('scan and review navigation (US-7-T-1)', () => {
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', 'http://localhost:8000')
+    vi.stubGlobal('fetch', fetchMock)
+    fetchMock.mockReset()
+  })
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  it('US-7-T-1 AC1 Scan food opens the scanner and Back to inventory returns', async () => {
+    await loadInventory()
+    fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+    expect(screen.getByRole('button', { name: 'Review' })).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'My refrigerator' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to inventory' }))
+    expect(screen.getByRole('heading', { name: 'My refrigerator' })).toBeVisible()
+  })
+
+  it('US-7-T-1 AC2 Review on the scanner opens the review screen with the scanned rows', async () => {
+    await loadInventory()
+    fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }))
+    expect(screen.getByRole('heading', { name: 'Review scanned food' })).toBeVisible()
+    expect(screen.getByLabelText('Name for row 1')).toHaveValue('Yogurt')
+  })
+
+  it('US-7-T-1 AC10 leaving the review screen returns to the inventory without saving', async () => {
+    await loadInventory()
+    const callsBefore = fetchMock.mock.calls.length
+    fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back to inventory' }))
+    expect(screen.getByRole('heading', { name: 'My refrigerator' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Milk' })).toBeVisible()
+    expect(fetchMock.mock.calls.length).toBe(callsBefore)
+  })
+
+  it('US-7-T-1 AC1 Scan food is shown only on the inventory, so it cannot discard a review', async () => {
+    await loadInventory()
+    fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+    expect(screen.queryByRole('button', { name: 'Scan food' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }))
+    expect(screen.queryByRole('button', { name: 'Scan food' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to inventory' }))
+    expect(screen.getByRole('button', { name: 'Scan food' })).toBeVisible()
   })
 })

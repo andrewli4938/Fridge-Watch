@@ -6,6 +6,9 @@ import { LogoutButton } from '@/components/LogoutButton'
 import { InventoryList } from '@/pages/InventoryList'
 import { Login } from '@/pages/Login'
 import { Register } from '@/pages/Register'
+import { ReviewPage } from '@/pages/ReviewPage'
+import { ScannerPage, type HandoffRow } from '@/pages/ScannerPage'
+import { Button } from '@/components/ui/Button'
 import { createItem, fetchItems, loginUser, registerUser } from '@/api'
 import { previewItems } from '@/data/previewItems'
 import type { FoodItem, NewFoodItem } from '@/types/foodItem'
@@ -23,6 +26,9 @@ export function App() {
   const [view, setView] = useState<'login' | 'register'>('login')
   const [notice, setNotice] = useState<string | null>(null)
   const [prefillEmail, setPrefillEmail] = useState('')
+  // Which signed-in screen to show, and the rows the scanner handed to the review screen.
+  const [screen, setScreen] = useState<'inventory' | 'scanner' | 'review'>('inventory')
+  const [reviewRows, setReviewRows] = useState<HandoffRow[]>([])
 
   useEffect(() => {
     if (!isLoggedIn || isPreview) return
@@ -84,64 +90,87 @@ export function App() {
       <header className="border-b bg-card/50">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-5 py-3 sm:px-8">
           <span className="text-sm font-semibold tracking-tight">FridgeWatch</span>
-          <LogoutButton
-            onLogout={() => {
-              setIsLoggedIn(false)
-              setToken(null)
-            }}
-          />
+          <div className="flex items-center gap-2">
+            {/* Only on the inventory: leaving the review screen this way would discard its edits. */}
+            {screen === 'inventory' && (
+              <Button variant="outline" size="sm" onClick={() => setScreen('scanner')}>Scan food</Button>
+            )}
+            <LogoutButton
+              onLogout={() => {
+                setIsLoggedIn(false)
+                setToken(null)
+                setScreen('inventory')
+              }}
+            />
+          </div>
         </div>
       </header>
-      <InventoryList
-        items={items}
-        onAddFood={async (newItem: NewFoodItem) => {
-          if (isPreview) {
-            setItems((currentItems) => [
-              ...currentItems,
-              {
-                ...newItem,
-                id: Math.max(0, ...currentItems.map((item) => item.id)) + 1,
-                effective_expiration_date: newItem.printed_expiration_date,
-                status: 'unknown',
-              },
-            ])
-            return
-          }
-
-          const createdItem = await createItem(newItem, { token: token ?? undefined })
-          setItems((currentItems) => [...currentItems, createdItem])
-        }}
-        isLoading={isLoading}
-        error={error}
-        isPreview={isPreview}
-        onRetry={() => {
-          setIsLoading(true)
-          setError(null)
-          setRequestNumber((value) => value + 1)
-        }}
-        renderItemAction={(item) => (
-          <div className="flex flex-wrap items-start gap-2">
-            {item.category !== 'freezer' && (
-              <MarkAsOpenedButton
-                item={item}
-                token={token ?? undefined}
-                isPreview={isPreview}
-                onUpdated={(updated) => {
-                  setItems((current) => current.map((existing) => existing.id === updated.id ? updated : existing))
-                }}
-              />
-            )}
-            {!isPreview && (
-              <DeleteButton
-                itemId={item.id}
-                onDeleted={(deletedId) => {
-                  setItems((current) => current.filter((existing) => existing.id !== deletedId))
-                }}
-              />
-            )}
+      {screen === 'scanner' && (
+        <>
+          <div className="mx-auto max-w-md px-4 pt-4">
+            <Button variant="outline" size="sm" onClick={() => setScreen('inventory')}>Back to inventory</Button>
           </div>
-        )}
-      />
+          <ScannerPage
+            onReview={(rows) => {
+              setReviewRows(rows)
+              setScreen('review')
+            }}
+          />
+        </>
+      )}
+      {screen === 'review' && <ReviewPage rows={reviewRows} onBack={() => setScreen('inventory')} />}
+      {screen === 'inventory' && (
+        <InventoryList
+          items={items}
+          onAddFood={async (newItem: NewFoodItem) => {
+            if (isPreview) {
+              setItems((currentItems) => [
+                ...currentItems,
+                {
+                  ...newItem,
+                  id: Math.max(0, ...currentItems.map((item) => item.id)) + 1,
+                  effective_expiration_date: newItem.printed_expiration_date,
+                  status: 'unknown',
+                },
+              ])
+              return
+            }
+
+            const createdItem = await createItem(newItem, { token: token ?? undefined })
+            setItems((currentItems) => [...currentItems, createdItem])
+          }}
+          isLoading={isLoading}
+          error={error}
+          isPreview={isPreview}
+          onRetry={() => {
+            setIsLoading(true)
+            setError(null)
+            setRequestNumber((value) => value + 1)
+          }}
+          renderItemAction={(item) => (
+            <div className="flex flex-wrap items-start gap-2">
+              {item.category !== 'freezer' && (
+                <MarkAsOpenedButton
+                  item={item}
+                  token={token ?? undefined}
+                  isPreview={isPreview}
+                  onUpdated={(updated) => {
+                    setItems((current) => current.map((existing) => existing.id === updated.id ? updated : existing))
+                  }}
+                />
+              )}
+              {!isPreview && (
+                <DeleteButton
+                  itemId={item.id}
+                  onDeleted={(deletedId) => {
+                    setItems((current) => current.filter((existing) => existing.id !== deletedId))
+                  }}
+                />
+              )}
+            </div>
+          )}
+        />
+      )}
     </div>
   )
 }
