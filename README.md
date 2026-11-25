@@ -145,8 +145,10 @@ With the backend connected, saving displays the expiration date and status retur
 `POST /items`; a missing date displays **No date**.
 The scanner supports camera scanning and manual barcode entry. **Back to inventory**
 closes the scanner and discards its unsaved scan session; reopening starts a fresh session.
-Camera access requires localhost or HTTPS and browser permission. The scanner's existing
-Review handoff remains separate from this navigation task; a review screen is not added here.
+Camera access requires localhost or HTTPS and browser permission. Both **Scan barcode**
+and **Scan food** use the authenticated scanner and its **Review** screen.
+If the server refuses the sign-in token, the app clears the session and unsaved form
+and returns to login. Other save failures preserve the entered values for retry.
 
 ## Contributors
 - **Rin Kaur**

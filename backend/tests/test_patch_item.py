@@ -10,6 +10,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from backend.auth import get_current_user_id
 from backend.database import Base, get_db
 from backend.main import app
 from backend.models import FoodItem, User
@@ -35,6 +36,8 @@ class TestPatchItemEndpoint(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         app.dependency_overrides[get_db] = override_get_db
+        # These tests check patching, not auth: act as the seeded user 1.
+        app.dependency_overrides[get_current_user_id] = lambda: 1
         cls.client = TestClient(app)  # Fake browser
 
     @classmethod
@@ -128,7 +131,7 @@ class TestPatchItemEndpoint(unittest.TestCase):
         self.db.commit()
         self.db.refresh(item)
 
-        # Default auth stub in backend/auth.py uses user_id = 1
+        # setUpClass acts as user 1
         response = self.client.patch(
             f"/items/{item.id}",
             json={"opened_date": "2026-11-14"},

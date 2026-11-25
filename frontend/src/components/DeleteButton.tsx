@@ -1,14 +1,20 @@
 import { useRef, useState } from 'react'
 import { Trash2 } from 'lucide-react'
 
+import { UnauthorizedError, deleteItem } from '@/api'
 import { Button } from '@/components/ui/Button'
 
 interface DeleteButtonProps {
   itemId: number
+  token?: string
+  // Aborted when the user signs out; a cancelled request changes nothing.
+  signal?: AbortSignal
   onDeleted: (itemId: number) => void
+  // Called instead of showing an error when the server refuses the sign-in token.
+  onUnauthorized: () => void
 }
 
-export function DeleteButton({ itemId, onDeleted }: DeleteButtonProps) {
+export function DeleteButton({ itemId, token, signal, onDeleted, onUnauthorized }: DeleteButtonProps) {
   const [isDeleting, setIsDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const isDeletingRef = useRef(false)
@@ -17,26 +23,16 @@ export function DeleteButton({ itemId, onDeleted }: DeleteButtonProps) {
     if (isDeletingRef.current) return
 
     setError(null)
-
-    const baseUrl = import.meta.env.VITE_API_URL?.replace(/\/+$/, '')
-    if (!baseUrl) {
-      setError('Could not delete item. Try again.')
-      return
-    }
-
     isDeletingRef.current = true
     setIsDeleting(true)
 
     try {
-      const response = await fetch(`${baseUrl}/items/${itemId}`, {
-        method: 'DELETE',
-      })
-      if (!response.ok) {
-        setError('Could not delete item. Try again.')
-        return
-      }
+      await deleteItem(itemId, { token, signal })
+      if (signal?.aborted) return
       onDeleted(itemId)
-    } catch {
+    } catch (cause) {
+      if (signal?.aborted) return
+      if (cause instanceof UnauthorizedError) return onUnauthorized()
       setError('Could not delete item. Try again.')
     } finally {
       setIsDeleting(false)

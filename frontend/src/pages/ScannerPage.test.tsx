@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react'
 import { ScannerPage } from './ScannerPage'
 import * as productApi from '@/services/productApi'
+import { UnauthorizedError } from '@/api'
 
 vi.mock('@/services/productApi')
 
@@ -532,5 +533,66 @@ describe('ScannerPage (US-9-T-4)', () => {
         },
       ])
     })
+  })
+})
+
+describe('ScannerPage token checks (US-1-T-11)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    const mockStream = { getTracks: vi.fn(() => []), getVideoTracks: vi.fn(() => []) } as unknown as MediaStream
+    Object.defineProperty(navigator, 'mediaDevices', {
+      writable: true,
+      configurable: true,
+      value: { getUserMedia: vi.fn().mockResolvedValue(mockStream) },
+    })
+  })
+
+  function enterBarcode(barcode: string) {
+    fireEvent.change(screen.getByLabelText(/enter barcode/i), { target: { value: barcode } })
+    fireEvent.click(screen.getByRole('button', { name: /scan|submit barcode/i }))
+  }
+
+  it('US-1-T-11 AC7 looking up a barcode sends the token', async () => {
+    vi.mocked(productApi.getProduct).mockResolvedValueOnce({ barcode: '123456789012', name: 'Organic Milk', food_type: 'dairy' })
+    render(<ScannerPage token="abc" />)
+
+    enterBarcode('123456789012')
+
+    await waitFor(() => expect(productApi.getProduct).toHaveBeenCalledWith('123456789012', { token: 'abc' }))
+  })
+
+  it('US-1-T-11 AC9 a refused lookup calls onUnauthorized', async () => {
+    vi.mocked(productApi.getProduct).mockRejectedValueOnce(new UnauthorizedError('Please log in again.'))
+    const onUnauthorized = vi.fn()
+    render(<ScannerPage token="old" onUnauthorized={onUnauthorized} />)
+
+    enterBarcode('123456789012')
+
+    await waitFor(() => expect(onUnauthorized).toHaveBeenCalledTimes(1))
+    expect(screen.queryByText('Lookup failed (network error)')).not.toBeInTheDocument()
+  })
+
+  it('US-1-T-11 AC9 a refused lookup stops loading and says to log in again', async () => {
+    vi.mocked(productApi.getProduct).mockRejectedValueOnce(new UnauthorizedError('Please log in again.'))
+    render(<ScannerPage />)
+
+    enterBarcode('123456789012')
+
+    expect(await screen.findByText('Please log in again.')).toBeInTheDocument()
+  })
+
+  it('US-1-T-11 AC10 a lookup cancelled by logging out does not call onUnauthorized', async () => {
+    let reject!: (cause: unknown) => void
+    vi.mocked(productApi.getProduct).mockReturnValueOnce(new Promise((_, fail) => { reject = fail }))
+    const session = new AbortController()
+    const onUnauthorized = vi.fn()
+    render(<ScannerPage token="abc" signal={session.signal} onUnauthorized={onUnauthorized} />)
+    enterBarcode('123456789012')
+    await waitFor(() => expect(productApi.getProduct).toHaveBeenCalledWith('123456789012', { token: 'abc', signal: session.signal }))
+
+    session.abort()
+    await act(async () => { reject(new UnauthorizedError('Please log in again.')) })
+
+    expect(onUnauthorized).not.toHaveBeenCalled()
   })
 })

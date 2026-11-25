@@ -1,6 +1,5 @@
 export type FoodStatus = 'fresh' | 'expiring_soon' | 'expired' | 'unknown'
 export type FoodCategory = 'fridge' | 'freezer' | 'unknown'
-export type FoodType = 'dairy' | 'eggs' | 'meat' | 'seafood' | 'produce' | 'leftovers' | 'bread' | 'drinks' | 'other'
 
 export interface FoodItem {
   id: number
@@ -17,3 +16,19 @@ export interface FoodItem {
 }
 
 export type NewFoodItem = Omit<FoodItem, 'id' | 'effective_expiration_date' | 'status'>
+
+// The allowed food types, copied from docs/api-contract.md.
+export const FOOD_TYPES = ['dairy', 'eggs', 'meat', 'seafood', 'produce', 'leftovers', 'bread', 'drinks', 'other'] as const
+export type FoodType = (typeof FOOD_TYPES)[number]
+
+// One entry of the POST /items/batch body: the POST /items fields plus how many to create.
+export interface NewBatchItem {
+  name: string
+  category: FoodCategory
+  food_type: FoodType | null
+  barcode: string | null
+  printed_expiration_date: string | null
+  opened_date: string | null
+  shelf_life_days: number | null
+  quantity: number
+}

@@ -5,6 +5,34 @@ import { App } from '@/App'
 import * as api from '@/api'
 import type { FoodItem } from '@/types/foodItem'
 
+interface ScannerStubProps {
+  onReview?: (rows: import('@/pages/ScannerPage').HandoffRow[]) => void
+  token?: string
+  signal?: AbortSignal
+  onUnauthorized?: () => void
+}
+// The last props App gave the scanner, so tests can check the token and trigger a refused lookup.
+const scannerProps = vi.hoisted(() => ({ current: {} as ScannerStubProps, useReal: false }))
+
+// Most tests stub the scanner; food-entry tests use the real manual-barcode fallback.
+vi.mock('@/pages/ScannerPage', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/pages/ScannerPage')>()
+  return {
+    ScannerPage: (props: ScannerStubProps) => {
+      if (scannerProps.useReal) return <actual.ScannerPage {...props} />
+      scannerProps.current = props
+      return (
+        <button
+          type="button"
+          onClick={() => props.onReview?.([{ barcode: '123', name: 'Yogurt', category: 'fridge', food_type: 'dairy' }])}
+        >
+          Review
+        </button>
+      )
+    },
+  }
+})
+
 const milk: FoodItem = {
   id: 1, name: 'Milk', category: 'fridge', printed_expiration_date: '2026-12-01',
   opened_date: null, shelf_life_days: 3, effective_expiration_date: '2026-12-01', status: 'fresh',
@@ -149,13 +177,14 @@ describe('inventory opened actions', () => {
     expect(openButton()).toBeEnabled()
   })
 
-  it.each(['http', 'network', 'unauthorized'] as const)('US-8-T-3 AC5 preserves data and supports retry after %s failure', async (failure) => {
+  // A 401 no longer shows an error here: it returns to login (US-1-T-11 AC9, specs/009-user-scoped-items FR-010).
+  it.each(['http', 'network'] as const)('US-8-T-3 AC5 preserves data and supports retry after %s failure', async (failure) => {
     await loadInventory()
     if (failure === 'network') fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
-    else fetchMock.mockResolvedValueOnce(reply({}, failure === 'unauthorized' ? 401 : 500))
+    else fetchMock.mockResolvedValueOnce(reply({}, 500))
     fireEvent.click(openButton())
     const error = await screen.findByRole('alert')
-    expect(error).toHaveTextContent(failure === 'unauthorized' ? /sign in again/i : /could not mark/i)
+    expect(error).toHaveTextContent(/could not mark/i)
     expect(within(foodRow('Milk')).getByText('Fresh')).toBeVisible()
     expect(within(foodRow('Milk')).getByText('Dec 1, 2026')).toBeVisible()
     fetchMock.mockResolvedValueOnce(reply(opened))
@@ -372,6 +401,402 @@ describe('App sign-in (US-1-T-10)', () => {
   })
 })
 
+describe('scan and review navigation (US-7-T-1)', () => {
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', 'http://localhost:8000')
+    vi.stubGlobal('fetch', fetchMock)
+    fetchMock.mockReset()
+  })
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  it('US-7-T-1 AC1 Scan food opens the scanner and Back to inventory returns', async () => {
+    await loadInventory()
+    fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+    expect(screen.getByRole('button', { name: 'Review' })).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'My refrigerator' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to inventory' }))
+    expect(screen.getByRole('heading', { name: 'My refrigerator' })).toBeVisible()
+  })
+
+  it('US-7-T-1 AC2 Review on the scanner opens the review screen with the scanned rows', async () => {
+    await loadInventory()
+    fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }))
+    expect(screen.getByRole('heading', { name: 'Review scanned food' })).toBeVisible()
+    expect(screen.getByLabelText('Name for row 1')).toHaveValue('Yogurt')
+  })
+
+  it('US-7-T-1 AC10 leaving the review screen returns to the inventory without saving', async () => {
+    await loadInventory()
+    const callsBefore = fetchMock.mock.calls.length
+    fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back to inventory' }))
+    expect(screen.getByRole('heading', { name: 'My refrigerator' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Milk' })).toBeVisible()
+    expect(fetchMock.mock.calls.length).toBe(callsBefore)
+  })
+
+  it('US-7-T-1 AC1 Scan food is shown only on the inventory, so it cannot discard a review', async () => {
+    await loadInventory()
+    fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+    expect(screen.queryByRole('button', { name: 'Scan food' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }))
+    expect(screen.queryByRole('button', { name: 'Scan food' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to inventory' }))
+    expect(screen.getByRole('button', { name: 'Scan food' })).toBeVisible()
+  })
+})
+
+describe('saving reviewed rows (US-7-T-2)', () => {
+  const savedYogurt: FoodItem = {
+    id: 10, name: 'Yogurt', category: 'fridge', printed_expiration_date: '2026-12-01', opened_date: null,
+    shelf_life_days: null, effective_expiration_date: '2026-12-01', status: 'fresh',
+  }
+
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', 'http://localhost:8000')
+    vi.stubGlobal('fetch', fetchMock)
+    fetchMock.mockReset()
+  })
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  async function reviewOneRow() {
+    await loadInventory()
+    fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }))
+  }
+
+  it('US-7-T-2 AC4 App sends the batch with the sign-in token', async () => {
+    await reviewOneRow()
+    fetchMock.mockResolvedValueOnce(reply([savedYogurt], 201))
+    fireEvent.click(screen.getByRole('button', { name: 'Save all' }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
+    const [url, options] = fetchMock.mock.calls[2]
+    expect(url).toBe('http://localhost:8000/items/batch')
+    expect(options?.headers).toMatchObject({ Authorization: 'Bearer abc' })
+    expect(JSON.parse(options?.body as string)).toEqual([{
+      name: 'Yogurt', category: 'fridge', food_type: 'dairy', barcode: '123',
+      printed_expiration_date: null, opened_date: null, shelf_life_days: null, quantity: 1,
+    }])
+  })
+
+  it('US-7-T-2 AC5 saving returns to the inventory with the new items and their dates', async () => {
+    await reviewOneRow()
+    fetchMock.mockResolvedValueOnce(reply([savedYogurt, { ...savedYogurt, id: 11 }], 201))
+    fireEvent.click(screen.getByRole('button', { name: 'Save all' }))
+    await screen.findByRole('heading', { name: 'My refrigerator' })
+    expect(screen.getAllByRole('button', { name: 'Yogurt' })).toHaveLength(2)
+    for (const name of ['Milk', 'Soup', 'Peas']) expect(screen.getByRole('button', { name })).toBeVisible()
+    const yogurtRow = screen.getAllByRole('button', { name: 'Yogurt' })[0].closest('tr')!
+    expect(within(yogurtRow).getByText('Dec 1, 2026')).toBeVisible()
+  })
+})
+
+describe('App token checks (US-1-T-11)', () => {
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', 'http://localhost:8000')
+    vi.stubGlobal('fetch', fetchMock)
+    fetchMock.mockReset()
+    scannerProps.current = {}
+  })
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  function deleteButton(name = 'Milk') {
+    return within(foodRow(name)).getByRole('button', { name: 'Delete' })
+  }
+
+  it('US-1-T-11 AC7 deleting an item sends the token', async () => {
+    await loadInventory()
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }))
+
+    fireEvent.click(deleteButton())
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Milk' })).not.toBeInTheDocument())
+    const [url, options] = fetchMock.mock.calls[2]
+    expect(url).toBe('http://localhost:8000/items/1')
+    expect(options?.method).toBe('DELETE')
+    expect(options?.headers).toMatchObject({ Authorization: 'Bearer abc' })
+  })
+
+  it('US-1-T-11 AC7 the scanner is given the token for barcode lookups', async () => {
+    await loadInventory()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+
+    expect(scannerProps.current.token).toBe('abc')
+  })
+
+  const refused = () => reply({ detail: 'Not authenticated' }, 401)
+
+  function expectBackAtLogin() {
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: /log out/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Milk' })).not.toBeInTheDocument()
+  }
+
+  it('US-1-T-11 AC8 a 401 loading the inventory returns to login', async () => {
+    fetchMock.mockResolvedValueOnce(reply({ access_token: 'abc', token_type: 'bearer' }))
+    fetchMock.mockResolvedValueOnce(refused())
+    render(<App />)
+
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'demo@example.com' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'demo' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    expect(await screen.findByText('Please log in again.')).toBeVisible()
+    expectBackAtLogin()
+  })
+
+  const actions: Record<string, () => void> = {
+    'add food': () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Add food' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }))
+      const dialog = screen.getByRole('dialog')
+      fireEvent.change(within(dialog).getByLabelText('Food name'), { target: { value: 'Eggs' } })
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Add food' }))
+    },
+    'mark opened': () => fireEvent.click(openButton()),
+    delete: () => fireEvent.click(deleteButton()),
+    // The scanner is stubbed here; ScannerPage.test.tsx checks that a refused lookup calls onUnauthorized.
+    'barcode lookup': () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+      act(() => scannerProps.current.onUnauthorized?.())
+    },
+    'save reviewed rows': () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Review' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Save all' }))
+    },
+  }
+
+  it.each(Object.keys(actions))('US-1-T-11 AC9 a 401 on %s returns to login', async (action) => {
+    await loadInventory()
+    fetchMock.mockResolvedValueOnce(refused())
+
+    actions[action]()
+
+    expect(await screen.findByText('Please log in again.')).toBeVisible()
+    expectBackAtLogin()
+  })
+
+  it('US-1-T-11 AC10 signing in after a 401 uses the new token', async () => {
+    fetchMock.mockResolvedValueOnce(reply({ access_token: 'abc', token_type: 'bearer' }))
+    fetchMock.mockResolvedValueOnce(refused())
+    fetchMock.mockResolvedValueOnce(reply({ access_token: 'def', token_type: 'bearer' }))
+    fetchMock.mockResolvedValueOnce(reply([milk]))
+    render(<App />)
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'demo@example.com' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'demo' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await screen.findByText('Please log in again.')
+
+    await signIn()
+
+    expect(await screen.findByRole('button', { name: 'Milk' })).toBeVisible()
+    const itemCalls = fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/items'))
+    expect(itemCalls).toHaveLength(2)
+    expect(itemCalls[1][1]?.headers).toEqual({ Authorization: 'Bearer def' })
+  })
+
+  it('US-1-T-11 AC10 a reply that arrives after logging out does not reach the next user', async () => {
+    await loadInventory()
+    const pending = deferredResponse()
+    fetchMock.mockReturnValueOnce(pending.promise)
+    actions['add food']()
+    // The add-food dialog is still open and hides the page from the accessibility tree.
+    fireEvent.click(screen.getByRole('button', { name: /log out/i, hidden: true }))
+    fetchMock.mockResolvedValueOnce(reply({ access_token: 'def', token_type: 'bearer' }))
+    fetchMock.mockResolvedValueOnce(reply([soup]))
+    await signIn()
+    await screen.findByRole('button', { name: 'Soup' })
+
+    await act(async () => { pending.resolve(reply({ ...milk, id: 9, name: 'Eggs' }, 201)) })
+
+    expect(fetchMock.mock.calls[2][1]?.signal?.aborted).toBe(true)
+    expect(screen.queryByRole('button', { name: 'Eggs' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /log out/i })).toBeVisible()
+  })
+
+  it("US-1-T-11 AC10 logging out cancels the scanner's requests", async () => {
+    await loadInventory()
+    fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+    const { signal } = scannerProps.current
+
+    fireEvent.click(screen.getByRole('button', { name: /log out/i }))
+
+    expect(signal?.aborted).toBe(true)
+  })
+})
+
+describe('App staying signed in (US-1-T-12)', () => {
+  const SAVED = 'fridgewatch.accessToken'
+
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', 'http://localhost:8000')
+    vi.stubGlobal('fetch', fetchMock)
+    fetchMock.mockReset()
+  })
+  afterEach(() => {
+    cleanup()
+    // Removes the storage-blocking spies even when a test fails before its last line.
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  // A page reload: throw away the rendered app and start a new one, which reads the browser's storage.
+  function reload() {
+    cleanup()
+    render(<App />)
+  }
+  function itemCalls() {
+    return fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/items'))
+  }
+
+  it('US-1-T-12 AC1 a reload after signing in shows the inventory with the saved token', async () => {
+    await loadInventory()
+    fetchMock.mockResolvedValueOnce(reply([milk]))
+
+    reload()
+
+    expect(await screen.findByRole('button', { name: 'Milk' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Sign in' })).not.toBeInTheDocument()
+    expect(itemCalls().at(-1)?.[1]?.headers).toEqual({ Authorization: 'Bearer abc' })
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/auth/login'))).toHaveLength(1)
+  })
+
+  it('US-1-T-12 AC2 with nothing saved the app opens on the login page', () => {
+    render(<App />)
+
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeVisible()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('US-1-T-12 AC3 a saved token opens on the loading inventory, not the login page', () => {
+    localStorage.setItem(SAVED, 'saved')
+    fetchMock.mockReturnValueOnce(deferredResponse().promise)
+
+    render(<App />)
+
+    expect(screen.getByRole('heading', { name: 'My refrigerator' })).toBeVisible()
+    expect(screen.getByText('Loading your food…')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Sign in' })).not.toBeInTheDocument()
+  })
+
+  it('US-1-T-12 AC5 signing in replaces the saved token', async () => {
+    localStorage.setItem(SAVED, 'old')
+    fetchMock.mockResolvedValueOnce(reply({ detail: 'Not authenticated' }, 401))
+    render(<App />)
+    await screen.findByText('Please log in again.')
+    fetchMock.mockResolvedValueOnce(reply({ access_token: 'def', token_type: 'bearer' }))
+    fetchMock.mockResolvedValueOnce(reply([milk]))
+
+    await signIn()
+
+    expect(localStorage.getItem(SAVED)).toBe('def')
+  })
+
+  it('US-1-T-12 AC4 logging out forgets the token, so a reload shows the login page', async () => {
+    await loadInventory()
+
+    fireEvent.click(screen.getByRole('button', { name: /log out/i }))
+
+    expect(localStorage.getItem(SAVED)).toBeNull()
+    const callsBefore = fetchMock.mock.calls.length
+    reload()
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeVisible()
+    expect(fetchMock.mock.calls.length).toBe(callsBefore)
+  })
+
+  it('US-1-T-12 AC6 a refused saved token opens on login and is forgotten', async () => {
+    localStorage.setItem(SAVED, 'expired')
+    fetchMock.mockResolvedValueOnce(reply({ detail: 'Not authenticated' }, 401))
+
+    render(<App />)
+
+    expect(await screen.findByText('Please log in again.')).toBeVisible()
+    expect(localStorage.getItem(SAVED)).toBeNull()
+    const callsBefore = fetchMock.mock.calls.length
+    reload()
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeVisible()
+    expect(screen.queryByText('Please log in again.')).not.toBeInTheDocument()
+    expect(fetchMock.mock.calls.length).toBe(callsBefore)
+  })
+
+  it('US-1-T-12 AC7 a later 401 also forgets the saved token', async () => {
+    await loadInventory()
+    fetchMock.mockResolvedValueOnce(reply({ detail: 'Not authenticated' }, 401))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add food' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText('Food name'), { target: { value: 'Eggs' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add food' }))
+
+    expect(await screen.findByText('Please log in again.')).toBeVisible()
+    expect(localStorage.getItem(SAVED)).toBeNull()
+  })
+
+  it('US-1-T-12 AC7 a refused old token does not wipe a newer one saved by another tab', async () => {
+    await loadInventory()
+    // Another tab signs in again and saves a newer token while this tab still holds 'abc'.
+    localStorage.setItem(SAVED, 'newer')
+    fetchMock.mockResolvedValueOnce(reply({ detail: 'Not authenticated' }, 401))
+
+    fireEvent.click(within(foodRow('Milk')).getByRole('button', { name: 'Delete' }))
+
+    expect(await screen.findByText('Please log in again.')).toBeVisible()
+    expect(localStorage.getItem(SAVED)).toBe('newer')
+  })
+
+  it('US-1-T-12 AC8 an unreachable server keeps the saved token', async () => {
+    localStorage.setItem(SAVED, 'saved')
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    render(<App />)
+
+    const retry = await screen.findByRole('button', { name: 'Try again' })
+    expect(localStorage.getItem(SAVED)).toBe('saved')
+    fetchMock.mockResolvedValueOnce(reply([milk]))
+    fireEvent.click(retry)
+
+    expect(await screen.findByRole('button', { name: 'Milk' })).toBeVisible()
+    expect(itemCalls().at(-1)?.[1]?.headers).toEqual({ Authorization: 'Bearer saved' })
+  })
+
+  it('US-1-T-12 AC10 preview mode saves no token', async () => {
+    vi.stubEnv('VITE_API_URL', '')
+    render(<App />)
+
+    await signIn()
+
+    expect(localStorage.getItem(SAVED)).toBeNull()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('US-1-T-12 AC9 sign-in still works when the browser blocks storage', async () => {
+    const blocked = () => { throw new DOMException('blocked', 'SecurityError') }
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(blocked)
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked)
+
+    await loadInventory()
+
+    expect(screen.getByRole('button', { name: 'Milk' })).toBeVisible()
+  })
+})
+
 describe('food entry navigation', () => {
   const savedItem = {
     id: 10, name: 'Existing milk', category: 'fridge', food_type: 'dairy', barcode: null,
@@ -385,6 +810,7 @@ describe('food entry navigation', () => {
   }
 
   async function openInventory() {
+    scannerProps.useReal = true
     vi.stubEnv('VITE_API_URL', 'http://api.test')
     vi.stubGlobal('fetch', fetchMock)
     fetchMock.mockResolvedValueOnce(reply({ access_token: 'abc', token_type: 'bearer' }))
@@ -409,6 +835,7 @@ describe('food entry navigation', () => {
 
   afterEach(() => {
     cleanup()
+    scannerProps.useReal = false
     fetchMock.mockReset()
     vi.unstubAllGlobals()
     vi.unstubAllEnvs()
@@ -468,7 +895,7 @@ describe('food entry navigation', () => {
     expect(screen.getByRole('dialog')).toBeVisible()
   })
 
-  it.each([500, 401, 'network'] as const)('US-9-T-7 AC5 preserves input and retries after %s without duplicate pending submissions', async (failure) => {
+  it.each([500, 'network'] as const)('US-9-T-7 AC5 preserves input and retries after %s without duplicate pending submissions', async (failure) => {
     await openInventory()
     enterManually()
     fireEvent.change(screen.getByLabelText('Food name'), { target: { value: 'Yogurt' } })
@@ -477,7 +904,7 @@ describe('food entry navigation', () => {
     else fetchMock.mockResolvedValueOnce(reply({}, failure))
     submitFood()
     const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent(failure === 401 ? /sign in again/i : /could not add|network unavailable/i)
+    expect(alert).toHaveTextContent(/could not add|network unavailable/i)
     expect(screen.getByLabelText('Food name')).toHaveValue('Yogurt')
     expect(screen.getByLabelText('Food type (optional)')).toHaveValue('dairy')
     let finish!: (response: Response) => void
@@ -489,6 +916,18 @@ describe('food entry navigation', () => {
     expect(fetchMock).toHaveBeenCalledTimes(4)
     await act(async () => { finish(reply({ ...savedItem, id: 11, name: 'Yogurt' }, 201)) })
     expect(await screen.findByRole('button', { name: 'Yogurt' })).toBeVisible()
+  })
+
+  it('US-9-T-7 AC5 a refused manual save clears the form and returns to login', async () => {
+    await openInventory()
+    enterManually()
+    fireEvent.change(screen.getByLabelText('Food name'), { target: { value: 'Yogurt' } })
+    fetchMock.mockResolvedValueOnce(reply({}, 401))
+    submitFood()
+    expect(await screen.findByText('Please log in again.')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeVisible()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(localStorage.getItem('fridgewatch.accessToken')).toBeNull()
   })
 
   it('US-9-T-7 AC6 opens the real scanner fallback and returns to inventory with a fresh session on reopening', async () => {
@@ -510,4 +949,25 @@ describe('food entry navigation', () => {
     expect(screen.queryByText('Scanned milk')).not.toBeInTheDocument()
     expect(within(screen.getByTestId('camera-feed')).getByRole('textbox', { name: 'Enter barcode number' })).toHaveValue('')
   })
+
+  it('US-9-T-7 AC6 Add food scanning uses the authenticated review and save flow', async () => {
+    await openInventory()
+    fireEvent.click(screen.getByRole('button', { name: 'Scan barcode' }))
+    const fallback = within(await screen.findByTestId('camera-feed'))
+    fireEvent.change(fallback.getByRole('textbox', { name: 'Enter barcode number' }), { target: { value: '012345678901' } })
+    fetchMock.mockResolvedValueOnce(reply({ barcode: '012345678901', name: 'Scanned milk', food_type: 'dairy' }))
+    fireEvent.click(fallback.getByRole('button', { name: 'Submit barcode' }))
+    await screen.findByText('Scanned milk')
+    expect(fetchMock.mock.calls[2][1]?.headers).toMatchObject({ Authorization: 'Bearer abc' })
+    fireEvent.click(screen.getByRole('button', { name: /Review/ }))
+    expect(screen.getByRole('heading', { name: 'Review scanned food' })).toBeVisible()
+    expect(screen.getByLabelText('Name for row 1')).toHaveValue('Scanned milk')
+    fetchMock.mockResolvedValueOnce(reply([{ ...savedItem, id: 11, name: 'Scanned milk' }], 201))
+    fireEvent.click(screen.getByRole('button', { name: 'Save all' }))
+    expect(await screen.findByRole('button', { name: 'Scanned milk' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Existing milk' })).toBeVisible()
+    expect(fetchMock.mock.calls[3][0]).toBe('http://api.test/items/batch')
+    expect(fetchMock.mock.calls[3][1]?.headers).toMatchObject({ Authorization: 'Bearer abc' })
+  })
+
 })

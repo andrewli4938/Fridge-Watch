@@ -7,7 +7,6 @@ import { CategorySection } from '@/components/CategorySection'
 import { InventoryWarnings } from '@/components/InventoryWarnings'
 import { Button } from '@/components/ui/Button'
 import type { FoodItem, NewFoodItem } from '@/types/foodItem'
-import { ScannerPage } from '@/pages/ScannerPage'
 
 function partitionItemsByCategory(items: FoodItem[]): {
   fridge: FoodItem[]
@@ -38,6 +37,7 @@ interface InventoryListProps {
   error?: string | null
   isPreview?: boolean
   onRetry?: () => void
+  onScanFood?: () => void
   onAddFood?: (item: NewFoodItem) => Promise<void>
   banner?: ReactNode
   renderItemAction?: (item: FoodItem) => ReactNode
@@ -45,22 +45,11 @@ interface InventoryListProps {
 
 export function InventoryList({
   items, isLoading = false, error = null, isPreview = false,
-  onRetry, onAddFood, banner, renderItemAction,
+  onRetry, onAddFood, onScanFood, banner, renderItemAction,
 }: InventoryListProps) {
-  const [entryView, setEntryView] = useState<'inventory' | 'choice' | 'manual' | 'scanner'>('inventory')
+  const [entryView, setEntryView] = useState<'inventory' | 'choice' | 'manual'>('inventory')
 
   const { fridge, freezer, unknown } = partitionItemsByCategory(items)
-
-  if (entryView === 'scanner') {
-    return (
-      <main>
-        <div className="mx-auto max-w-md px-4 pt-6">
-          <Button variant="outline" onClick={() => setEntryView('inventory')}>Back to inventory</Button>
-        </div>
-        <ScannerPage />
-      </main>
-    )
-  }
 
   return (
     <main className="mx-auto w-full max-w-3xl px-5 py-10 sm:px-8 sm:py-16">
@@ -122,7 +111,10 @@ export function InventoryList({
         <AddFoodChoiceDialog
           onClose={() => setEntryView('inventory')}
           onManual={() => setEntryView('manual')}
-          onScan={() => setEntryView('scanner')}
+          onScan={() => {
+            setEntryView('inventory')
+            onScanFood?.()
+          }}
         />
       )}
       {entryView === 'manual' && onAddFood && (

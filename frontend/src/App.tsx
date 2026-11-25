@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { DeleteButton } from '@/components/DeleteButton'
 import { MarkAsOpenedButton } from '@/components/MarkAsOpenedButton'
@@ -6,15 +6,20 @@ import { LogoutButton } from '@/components/LogoutButton'
 import { InventoryList } from '@/pages/InventoryList'
 import { Login } from '@/pages/Login'
 import { Register } from '@/pages/Register'
-import { createItem, fetchItems, loginUser, registerUser } from '@/api'
+import { ReviewPage } from '@/pages/ReviewPage'
+import { ScannerPage, type HandoffRow } from '@/pages/ScannerPage'
+import { Button } from '@/components/ui/Button'
+import { UnauthorizedError, createItem, createItemsBatch, fetchItems, loginUser, registerUser } from '@/api'
 import { previewItems } from '@/data/previewItems'
+import { clearSavedToken, readSavedToken, saveToken } from '@/lib/savedToken'
 import type { FoodItem, NewFoodItem } from '@/types/foodItem'
 
 export function App() {
   const isPreview = import.meta.env.DEV && !import.meta.env.VITE_API_URL
-  const [isLoggedIn, setIsLoggedIn] = useState(false)
-  // The access token from sign-in, kept in memory only (a reload signs the user out).
-  const [token, setToken] = useState<string | null>(null)
+  // The access token from sign-in, saved in the browser until Log out or a refused request
+  // (US-1-T-12). A saved token signs the user straight back in when the page reloads.
+  const [token, setToken] = useState<string | null>(() => (isPreview ? null : readSavedToken()))
+  const [isLoggedIn, setIsLoggedIn] = useState(token !== null)
   const [items, setItems] = useState<FoodItem[]>(isPreview ? previewItems : [])
   const [isLoading, setIsLoading] = useState(!isPreview)
   const [error, setError] = useState<string | null>(null)
@@ -23,6 +28,33 @@ export function App() {
   const [view, setView] = useState<'login' | 'register'>('login')
   const [notice, setNotice] = useState<string | null>(null)
   const [prefillEmail, setPrefillEmail] = useState('')
+  // Which signed-in screen to show, and the rows the scanner handed to the review screen.
+  const [screen, setScreen] = useState<'inventory' | 'scanner' | 'review'>('inventory')
+  const [reviewRows, setReviewRows] = useState<HandoffRow[]>([])
+  // Every request of this sign-in gets session.signal; signing out cancels them all, so a reply
+  // that arrives late can never change the next user's screen or sign them out.
+  const [session, setSession] = useState(() => new AbortController())
+
+  // The one way back to the login page: "Log out" passes no notice, a refused request passes one.
+  const signOut = useCallback((loginNotice: string | null) => {
+    session.abort()
+    setSession(new AbortController())
+    // Forget the saved sign-in so a reload shows login. "Log out" always forgets it; a refused
+    // request forgets only this tab's token, never a newer one another tab has saved since.
+    if (loginNotice === null) clearSavedToken()
+    else if (token !== null) clearSavedToken(token)
+    setToken(null)
+    setIsLoggedIn(false)
+    // Clear the food so the next account to sign in never sees this one's.
+    setItems(isPreview ? previewItems : [])
+    setReviewRows([])
+    setError(null)
+    setScreen('inventory')
+    setView('login')
+    setNotice(loginNotice)
+  }, [isPreview, session, token])
+  // The server refused the token (expired or invalid), so the user must sign in again.
+  const handleUnauthorized = useCallback(() => signOut('Please log in again.'), [signOut])
 
   useEffect(() => {
     if (!isLoggedIn || isPreview) return
@@ -31,16 +63,16 @@ export function App() {
     fetchItems({ signal: controller.signal, token: token ?? undefined })
       .then(setItems)
       .catch((cause: unknown) => {
-        if (!controller.signal.aborted) {
-          setError(cause instanceof Error ? cause.message : 'Could not load your food. Please try again.')
-        }
+        if (controller.signal.aborted) return
+        if (cause instanceof UnauthorizedError) handleUnauthorized()
+        else setError(cause instanceof Error ? cause.message : 'Could not load your food. Please try again.')
       })
       .finally(() => {
         if (!controller.signal.aborted) setIsLoading(false)
       })
 
     return () => controller.abort()
-  }, [isLoggedIn, isPreview, requestNumber, token])
+  }, [isLoggedIn, isPreview, requestNumber, token, handleUnauthorized])
 
   if (!isLoggedIn && view === 'register') {
     return (
@@ -63,10 +95,16 @@ export function App() {
         onSubmit={async (email, password) => {
           // Preview mode has no server, so it signs in without a token.
           // A refused sign-in throws here, and Login shows the message.
-          if (!isPreview) setToken(await loginUser(email, password))
+          if (!isPreview) {
+            const newToken = await loginUser(email, password)
+            saveToken(newToken)
+            setToken(newToken)
+          }
           // The "Account created" notice is only for the sign-in right after registering.
           setNotice(null)
           setPrefillEmail('')
+          // Show the loading state, not an empty fridge, until this account's food arrives.
+          if (!isPreview) setIsLoading(true)
           setIsLoggedIn(true)
         }}
         onCreateAccount={() => {
@@ -84,64 +122,120 @@ export function App() {
       <header className="border-b bg-card/50">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-5 py-3 sm:px-8">
           <span className="text-sm font-semibold tracking-tight">FridgeWatch</span>
-          <LogoutButton
-            onLogout={() => {
-              setIsLoggedIn(false)
-              setToken(null)
-            }}
-          />
+          <div className="flex items-center gap-2">
+            {/* Only on the inventory: leaving the review screen this way would discard its edits. */}
+            {screen === 'inventory' && (
+              <Button variant="outline" size="sm" onClick={() => setScreen('scanner')}>Scan food</Button>
+            )}
+            <LogoutButton onLogout={() => signOut(null)} />
+          </div>
         </div>
       </header>
-      <InventoryList
-        items={items}
-        onAddFood={async (newItem: NewFoodItem) => {
-          if (isPreview) {
-            setItems((currentItems) => [
-              ...currentItems,
-              {
-                ...newItem,
-                id: Math.max(0, ...currentItems.map((item) => item.id)) + 1,
-                effective_expiration_date: newItem.printed_expiration_date,
-                status: 'unknown',
-              },
-            ])
-            return
-          }
-
-          const createdItem = await createItem(newItem, { token: token ?? undefined })
-          setItems((currentItems) => [...currentItems, createdItem])
-        }}
-        isLoading={isLoading}
-        error={error}
-        isPreview={isPreview}
-        onRetry={() => {
-          setIsLoading(true)
-          setError(null)
-          setRequestNumber((value) => value + 1)
-        }}
-        renderItemAction={(item) => (
-          <div className="flex flex-wrap items-start gap-2">
-            {item.category !== 'freezer' && (
-              <MarkAsOpenedButton
-                item={item}
-                token={token ?? undefined}
-                isPreview={isPreview}
-                onUpdated={(updated) => {
-                  setItems((current) => current.map((existing) => existing.id === updated.id ? updated : existing))
-                }}
-              />
-            )}
-            {!isPreview && (
-              <DeleteButton
-                itemId={item.id}
-                onDeleted={(deletedId) => {
-                  setItems((current) => current.filter((existing) => existing.id !== deletedId))
-                }}
-              />
-            )}
+      {screen === 'scanner' && (
+        <>
+          <div className="mx-auto max-w-md px-4 pt-4">
+            <Button variant="outline" size="sm" onClick={() => setScreen('inventory')}>Back to inventory</Button>
           </div>
-        )}
-      />
+          <ScannerPage
+            token={token ?? undefined}
+            signal={session.signal}
+            onUnauthorized={handleUnauthorized}
+            onReview={(rows) => {
+              setReviewRows(rows)
+              setScreen('review')
+            }}
+          />
+        </>
+      )}
+      {screen === 'review' && (
+        <ReviewPage
+          rows={reviewRows}
+          onBack={() => setScreen('inventory')}
+          onSave={async (batch) => {
+            // A failed save throws here, and ReviewPage shows the message and keeps the edits.
+            // A refused token instead returns to login, and the reviewed rows are discarded.
+            const { signal } = session
+            try {
+              const created = await createItemsBatch(batch, { token: token ?? undefined, signal })
+              if (signal.aborted) return
+              setItems((current) => [...current, ...created])
+              setScreen('inventory')
+            } catch (cause) {
+              // Cancelled by signing out: this sign-in is over, so do nothing.
+              if (signal.aborted) return
+              if (cause instanceof UnauthorizedError) return handleUnauthorized()
+              throw cause
+            }
+          }}
+        />
+      )}
+      {screen === 'inventory' && (
+        <InventoryList
+          items={items}
+          onScanFood={() => setScreen('scanner')}
+          onAddFood={async (newItem: NewFoodItem) => {
+            if (isPreview) {
+              setItems((currentItems) => [
+                ...currentItems,
+                {
+                  ...newItem,
+                  id: Math.max(0, ...currentItems.map((item) => item.id)) + 1,
+                  effective_expiration_date: newItem.printed_expiration_date,
+                  status: 'unknown',
+                },
+              ])
+              return
+            }
+
+            const { signal } = session
+            try {
+              const createdItem = await createItem(newItem, { token: token ?? undefined, signal })
+              if (signal.aborted) return
+              setItems((currentItems) => [...currentItems, createdItem])
+            } catch (cause) {
+              if (signal.aborted) return
+              // Other failures throw on, and the add-food dialog shows the message.
+              if (cause instanceof UnauthorizedError) return handleUnauthorized()
+              throw cause
+            }
+          }}
+          isLoading={isLoading}
+          error={error}
+          isPreview={isPreview}
+          onRetry={() => {
+            setIsLoading(true)
+            setError(null)
+            setRequestNumber((value) => value + 1)
+          }}
+          renderItemAction={(item) => (
+            <div className="flex flex-wrap items-start gap-2">
+              {item.category !== 'freezer' && (
+                <MarkAsOpenedButton
+                  item={item}
+                  token={token ?? undefined}
+                  isPreview={isPreview}
+                  signal={session.signal}
+                  onUnauthorized={handleUnauthorized}
+                  onUpdated={(updated) => {
+                    setItems((current) => current.map((existing) => existing.id === updated.id ? updated : existing))
+                  }}
+                />
+              )}
+              {!isPreview && (
+                <DeleteButton
+                  itemId={item.id}
+                  token={token ?? undefined}
+                  signal={session.signal}
+                  onUnauthorized={handleUnauthorized}
+                  onDeleted={(deletedId) => {
+                    setItems((current) => current.filter((existing) => existing.id !== deletedId))
+                  }}
+                />
+              )}
+            </div>
+          )}
+        />
+      )}
     </div>
   )
 }

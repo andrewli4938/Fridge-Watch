@@ -1,3 +1,5 @@
+import { UnauthorizedError } from '@/api'
+
 export interface ProductResponse {
   barcode: string
   name: string
@@ -25,6 +27,8 @@ export async function getProduct(
     error.status = 404
     throw error
   }
+
+  if (response.status === 401) throw new UnauthorizedError('Please log in again.')
 
   if (!response.ok) {
     const error = new Error(`Product lookup failed with status ${response.status}`) as Error & {
