@@ -17,8 +17,11 @@ describe('FridgeWatch shared theme', () => {
   })
 
   it('US-16-T-5 AC2 loads DM Sans for body text and Lora for headings', () => {
-    expect(html).toContain('family=DM+Sans')
-    expect(html).toContain('family=Lora')
+    expect(stylesheet).toContain('font-family: "DM Sans"')
+    expect(stylesheet).toContain('font-family: "Lora"')
+    expect(stylesheet).toContain('./assets/fonts/DM-Sans-Variable.ttf')
+    expect(stylesheet).toContain('./assets/fonts/Lora-Variable.ttf')
+    expect(html).not.toContain('fonts.googleapis.com')
     expect(stylesheet).toMatch(/--font-sans:\s*"DM Sans"/)
     expect(stylesheet).toMatch(/--font-heading:\s*"Lora"/)
     expect(stylesheet).toMatch(/h1, h2, h3, h4, h5, h6\s*\{\s*@apply font-heading;/)
