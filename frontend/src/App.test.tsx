@@ -6,28 +6,32 @@ import * as api from '@/api'
 import type { FoodItem } from '@/types/foodItem'
 
 interface ScannerStubProps {
-  onReview?: (rows: unknown[]) => void
+  onReview?: (rows: import('@/pages/ScannerPage').HandoffRow[]) => void
   token?: string
   signal?: AbortSignal
   onUnauthorized?: () => void
 }
 // The last props App gave the scanner, so tests can check the token and trigger a refused lookup.
-const scannerProps = vi.hoisted(() => ({ current: {} as ScannerStubProps }))
+const scannerProps = vi.hoisted(() => ({ current: {} as ScannerStubProps, useReal: false }))
 
-// The real scanner needs a camera; this stub only hands one row to the review screen.
-vi.mock('@/pages/ScannerPage', () => ({
-  ScannerPage: (props: ScannerStubProps) => {
-    scannerProps.current = props
-    return (
-      <button
-        type="button"
-        onClick={() => props.onReview?.([{ barcode: '123', name: 'Yogurt', category: 'fridge', food_type: 'dairy' }])}
-      >
-        Review
-      </button>
-    )
-  },
-}))
+// Most tests stub the scanner; food-entry tests use the real manual-barcode fallback.
+vi.mock('@/pages/ScannerPage', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/pages/ScannerPage')>()
+  return {
+    ScannerPage: (props: ScannerStubProps) => {
+      if (scannerProps.useReal) return <actual.ScannerPage {...props} />
+      scannerProps.current = props
+      return (
+        <button
+          type="button"
+          onClick={() => props.onReview?.([{ barcode: '123', name: 'Yogurt', category: 'fridge', food_type: 'dairy' }])}
+        >
+          Review
+        </button>
+      )
+    },
+  }
+})
 
 const milk: FoodItem = {
   id: 1, name: 'Milk', category: 'fridge', printed_expiration_date: '2026-12-01',
@@ -150,6 +154,7 @@ describe('inventory opened actions', () => {
     fetchMock.mockReturnValueOnce(pending.promise)
     fireEvent.click(openButton())
     fireEvent.click(screen.getByRole('button', { name: 'Add food' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }))
     fireEvent.change(screen.getByLabelText('Food name'), { target: { value: 'Bread' } })
     fetchMock.mockResolvedValueOnce(reply({ ...soup, id: 4, name: 'Bread' }, 201))
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add food' }))
@@ -344,6 +349,7 @@ describe('App sign-in (US-1-T-10)', () => {
     signIn()
     await screen.findByRole('button', { name: /log out/i })
     fireEvent.click(screen.getByRole('button', { name: 'Add food' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }))
     const dialog = screen.getByRole('dialog')
     fireEvent.change(within(dialog).getByLabelText('Food name'), { target: { value: 'Milk' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add food' }))
@@ -557,6 +563,7 @@ describe('App token checks (US-1-T-11)', () => {
   const actions: Record<string, () => void> = {
     'add food': () => {
       fireEvent.click(screen.getByRole('button', { name: 'Add food' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }))
       const dialog = screen.getByRole('dialog')
       fireEvent.change(within(dialog).getByLabelText('Food name'), { target: { value: 'Eggs' } })
       fireEvent.click(within(dialog).getByRole('button', { name: 'Add food' }))
@@ -734,6 +741,7 @@ describe('App staying signed in (US-1-T-12)', () => {
     fetchMock.mockResolvedValueOnce(reply({ detail: 'Not authenticated' }, 401))
 
     fireEvent.click(screen.getByRole('button', { name: 'Add food' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }))
     const dialog = screen.getByRole('dialog')
     fireEvent.change(within(dialog).getByLabelText('Food name'), { target: { value: 'Eggs' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add food' }))
@@ -787,4 +795,179 @@ describe('App staying signed in (US-1-T-12)', () => {
 
     expect(screen.getByRole('button', { name: 'Milk' })).toBeVisible()
   })
+})
+
+describe('food entry navigation', () => {
+  const savedItem = {
+    id: 10, name: 'Existing milk', category: 'fridge', food_type: 'dairy', barcode: null,
+    printed_expiration_date: null, opened_date: null, shelf_life_days: null,
+    effective_expiration_date: '2026-12-01', status: 'fresh',
+  }
+  const fetchMock = vi.fn<typeof fetch>()
+
+  function reply(body: unknown, status = 200) {
+    return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+  }
+
+  async function openInventory() {
+    scannerProps.useReal = true
+    vi.stubEnv('VITE_API_URL', 'http://api.test')
+    vi.stubGlobal('fetch', fetchMock)
+    fetchMock.mockResolvedValueOnce(reply({ access_token: 'abc', token_type: 'bearer' }))
+    fetchMock.mockResolvedValueOnce(reply([savedItem]))
+    vi.resetModules()
+    const { App } = await import('@/App')
+    render(<App />)
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'demo@example.com' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password123' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await screen.findByRole('button', { name: 'Existing milk' })
+    fireEvent.click(screen.getByRole('button', { name: 'Add food' }))
+  }
+
+  function enterManually() {
+    fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }))
+  }
+
+  function submitFood() {
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add food' }))
+  }
+
+  afterEach(() => {
+    cleanup()
+    scannerProps.useReal = false
+    fetchMock.mockReset()
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  it('US-9-T-7 AC1 offers both entry methods and cancels without creating food', async () => {
+    await openInventory()
+    expect(screen.getByRole('button', { name: 'Enter manually' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Scan barcode' })).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Scan Products' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('US-9-T-7 AC2 opens manual entry with Unknown storage and cancels without saving', async () => {
+    await openInventory()
+    enterManually()
+    const storage = screen.getByLabelText('Storage location')
+    expect(storage).toHaveValue('unknown')
+    expect(within(storage).getAllByRole('option').map((option) => option.textContent)).toEqual(['Unknown', 'Fridge', 'Freezer'])
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(['dairy', ''] as const)('US-9-T-7 AC3 AC4 submits food type "%s" and displays the backend date without losing inventory', async (foodType) => {
+    await openInventory()
+    enterManually()
+    const selector = screen.getByLabelText('Food type (optional)')
+    expect(within(selector).getAllByRole('option').map((option) => (option as HTMLOptionElement).value)).toEqual([
+      '', 'dairy', 'eggs', 'meat', 'seafood', 'produce', 'leftovers', 'bread', 'drinks', 'other',
+    ])
+    fireEvent.change(selector, { target: { value: foodType } })
+    fireEvent.change(screen.getByLabelText('Food name'), { target: { value: '  Yogurt  ' } })
+    fireEvent.change(screen.getByLabelText('Storage location'), { target: { value: 'freezer' } })
+    fireEvent.change(screen.getByLabelText('Expiration date (optional)'), { target: { value: '2027-01-01' } })
+    const effectiveDate = foodType ? '2026-12-02' : null
+    fetchMock.mockResolvedValueOnce(reply({ ...savedItem, id: 11, name: 'Yogurt', category: 'freezer', food_type: foodType || null, effective_expiration_date: effectiveDate, status: foodType ? 'expiring_soon' : 'unknown' }, 201))
+    submitFood()
+    const row = (await screen.findByRole('button', { name: 'Yogurt' })).closest('tr')!
+    expect(within(row).getByText(foodType ? 'Dec 2, 2026' : 'No date')).toBeVisible()
+    expect(within(row).getByText(foodType ? 'Expiring soon' : 'Unknown')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Existing milk' })).toBeVisible()
+    expect(fetchMock).toHaveBeenLastCalledWith('http://api.test/items', expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ name: 'Yogurt', category: 'freezer', food_type: foodType || null, barcode: null, printed_expiration_date: '2027-01-01', opened_date: null, shelf_life_days: null }),
+    }))
+  })
+
+  it.each(['', '   '])('US-9-T-7 AC3 rejects an empty name "%s"', async (name) => {
+    await openInventory()
+    enterManually()
+    fireEvent.change(screen.getByLabelText('Food name'), { target: { value: name } })
+    submitFood()
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole('dialog')).toBeVisible()
+  })
+
+  it.each([500, 'network'] as const)('US-9-T-7 AC5 preserves input and retries after %s without duplicate pending submissions', async (failure) => {
+    await openInventory()
+    enterManually()
+    fireEvent.change(screen.getByLabelText('Food name'), { target: { value: 'Yogurt' } })
+    fireEvent.change(screen.getByLabelText('Food type (optional)'), { target: { value: 'dairy' } })
+    if (failure === 'network') fetchMock.mockRejectedValueOnce(new TypeError('Network unavailable'))
+    else fetchMock.mockResolvedValueOnce(reply({}, failure))
+    submitFood()
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(/could not add|network unavailable/i)
+    expect(screen.getByLabelText('Food name')).toHaveValue('Yogurt')
+    expect(screen.getByLabelText('Food type (optional)')).toHaveValue('dairy')
+    let finish!: (response: Response) => void
+    fetchMock.mockReturnValueOnce(new Promise((resolve) => { finish = resolve }))
+    submitFood()
+    const pendingButton = screen.getByRole('button', { name: 'Adding…' })
+    expect(pendingButton).toBeDisabled()
+    fireEvent.click(pendingButton)
+    expect(fetchMock).toHaveBeenCalledTimes(4)
+    await act(async () => { finish(reply({ ...savedItem, id: 11, name: 'Yogurt' }, 201)) })
+    expect(await screen.findByRole('button', { name: 'Yogurt' })).toBeVisible()
+  })
+
+  it('US-9-T-7 AC5 a refused manual save clears the form and returns to login', async () => {
+    await openInventory()
+    enterManually()
+    fireEvent.change(screen.getByLabelText('Food name'), { target: { value: 'Yogurt' } })
+    fetchMock.mockResolvedValueOnce(reply({}, 401))
+    submitFood()
+    expect(await screen.findByText('Please log in again.')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeVisible()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(localStorage.getItem('fridgewatch.accessToken')).toBeNull()
+  })
+
+  it('US-9-T-7 AC6 opens the real scanner fallback and returns to inventory with a fresh session on reopening', async () => {
+    await openInventory()
+    fireEvent.click(screen.getByRole('button', { name: 'Scan barcode' }))
+    expect(await screen.findByRole('heading', { name: 'Scan Products' })).toBeVisible()
+    const fallback = within(screen.getByTestId('camera-feed'))
+    expect(fallback.getByRole('textbox', { name: 'Enter barcode number' })).toBeVisible()
+    fireEvent.change(fallback.getByRole('textbox', { name: 'Enter barcode number' }), { target: { value: '012345678901' } })
+    fetchMock.mockResolvedValueOnce(reply({ barcode: '012345678901', name: 'Scanned milk', food_type: 'dairy' }))
+    fireEvent.click(fallback.getByRole('button', { name: 'Submit barcode' }))
+    await screen.findByText('Scanned milk')
+    fireEvent.click(screen.getByRole('button', { name: 'Back to inventory' }))
+    expect(screen.queryByRole('heading', { name: 'Scan Products' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Existing milk' })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Add food' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Scan barcode' }))
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Scan Products' })).toBeVisible())
+    expect(screen.queryByText('Scanned milk')).not.toBeInTheDocument()
+    expect(within(screen.getByTestId('camera-feed')).getByRole('textbox', { name: 'Enter barcode number' })).toHaveValue('')
+  })
+
+  it('US-9-T-7 AC6 Add food scanning uses the authenticated review and save flow', async () => {
+    await openInventory()
+    fireEvent.click(screen.getByRole('button', { name: 'Scan barcode' }))
+    const fallback = within(await screen.findByTestId('camera-feed'))
+    fireEvent.change(fallback.getByRole('textbox', { name: 'Enter barcode number' }), { target: { value: '012345678901' } })
+    fetchMock.mockResolvedValueOnce(reply({ barcode: '012345678901', name: 'Scanned milk', food_type: 'dairy' }))
+    fireEvent.click(fallback.getByRole('button', { name: 'Submit barcode' }))
+    await screen.findByText('Scanned milk')
+    expect(fetchMock.mock.calls[2][1]?.headers).toMatchObject({ Authorization: 'Bearer abc' })
+    fireEvent.click(screen.getByRole('button', { name: /Review/ }))
+    expect(screen.getByRole('heading', { name: 'Review scanned food' })).toBeVisible()
+    expect(screen.getByLabelText('Name for row 1')).toHaveValue('Scanned milk')
+    fetchMock.mockResolvedValueOnce(reply([{ ...savedItem, id: 11, name: 'Scanned milk' }], 201))
+    fireEvent.click(screen.getByRole('button', { name: 'Save all' }))
+    expect(await screen.findByRole('button', { name: 'Scanned milk' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Existing milk' })).toBeVisible()
+    expect(fetchMock.mock.calls[3][0]).toBe('http://api.test/items/batch')
+    expect(fetchMock.mock.calls[3][1]?.headers).toMatchObject({ Authorization: 'Bearer abc' })
+  })
+
 })

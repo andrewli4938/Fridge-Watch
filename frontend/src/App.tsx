@@ -172,6 +172,7 @@ export function App() {
       {screen === 'inventory' && (
         <InventoryList
           items={items}
+          onScanFood={() => setScreen('scanner')}
           onAddFood={async (newItem: NewFoodItem) => {
             if (isPreview) {
               setItems((currentItems) => [

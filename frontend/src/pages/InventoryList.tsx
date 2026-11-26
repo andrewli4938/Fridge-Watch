@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { useState } from 'react'
 
 import { AddFoodDialog } from '@/components/AddFoodDialog'
+import { AddFoodChoiceDialog } from '@/components/AddFoodChoiceDialog'
 import { CategorySection } from '@/components/CategorySection'
 import { InventoryWarnings } from '@/components/InventoryWarnings'
 import { Button } from '@/components/ui/Button'
@@ -36,6 +37,7 @@ interface InventoryListProps {
   error?: string | null
   isPreview?: boolean
   onRetry?: () => void
+  onScanFood?: () => void
   onAddFood?: (item: NewFoodItem) => Promise<void>
   banner?: ReactNode
   renderItemAction?: (item: FoodItem) => ReactNode
@@ -43,9 +45,9 @@ interface InventoryListProps {
 
 export function InventoryList({
   items, isLoading = false, error = null, isPreview = false,
-  onRetry, onAddFood, banner, renderItemAction,
+  onRetry, onAddFood, onScanFood, banner, renderItemAction,
 }: InventoryListProps) {
-  const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
+  const [entryView, setEntryView] = useState<'inventory' | 'choice' | 'manual'>('inventory')
 
   const { fridge, freezer, unknown } = partitionItemsByCategory(items)
 
@@ -101,13 +103,23 @@ export function InventoryList({
         )}
       </section>
 
-      <Button className="mt-6 h-12 w-full text-base" onClick={() => setIsAddDialogOpen(true)} disabled={!onAddFood}>
+      <Button className="mt-6 h-12 w-full text-base" onClick={() => setEntryView('choice')} disabled={!onAddFood}>
         Add food
       </Button>
       {!onAddFood && <p className="mt-3 text-center text-xs text-muted-foreground">Food entry is not available yet.</p>}
-      {isAddDialogOpen && onAddFood && (
+      {entryView === 'choice' && (
+        <AddFoodChoiceDialog
+          onClose={() => setEntryView('inventory')}
+          onManual={() => setEntryView('manual')}
+          onScan={() => {
+            setEntryView('inventory')
+            onScanFood?.()
+          }}
+        />
+      )}
+      {entryView === 'manual' && onAddFood && (
         <AddFoodDialog
-          onClose={() => setIsAddDialogOpen(false)}
+          onClose={() => setEntryView('inventory')}
           onSubmit={onAddFood}
         />
       )}

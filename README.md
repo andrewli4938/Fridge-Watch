@@ -137,6 +137,19 @@ The React + TypeScript frontend lives in `frontend/`. See [the frontend README](
 
 ---
 
+## Adding food
+
+Choose **Add food**, then **Enter manually** or **Scan barcode**.
+Manual entry defaults to **Unknown** storage and offers an optional food type.
+With the backend connected, saving displays the expiration date and status returned by
+`POST /items`; a missing date displays **No date**.
+The scanner supports camera scanning and manual barcode entry. **Back to inventory**
+closes the scanner and discards its unsaved scan session; reopening starts a fresh session.
+Camera access requires localhost or HTTPS and browser permission. Both **Scan barcode**
+and **Scan food** use the authenticated scanner and its **Review** screen.
+If the server refuses the sign-in token, the app clears the session and unsaved form
+and returns to login. Other save failures preserve the entered values for retry.
+
 ## Contributors
 - **Rin Kaur**
 - **Andrew Li**

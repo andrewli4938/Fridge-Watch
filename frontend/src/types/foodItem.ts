@@ -10,6 +10,8 @@ export interface FoodItem {
   effective_expiration_date: string | null
   status: FoodStatus
   category: FoodCategory
+  food_type?: FoodType | null
+  barcode?: string | null
 
 }
 
