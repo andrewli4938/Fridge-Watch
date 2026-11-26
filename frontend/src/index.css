@@ -129,231 +129,269 @@
   }
 }
 
+/* Welcome only: one two-second clock keeps the hinge, light and camera in sync. */
 .welcome-page {
+  --welcome-ease: cubic-bezier(0.22, 0.68, 0.2, 1);
   position: relative;
+  isolation: isolate;
   display: grid;
-  min-height: 100vh;
   min-height: 100svh;
   place-items: center;
-  overflow: hidden;
-  padding: 4.5rem 1.25rem 2rem;
-  background:
-    radial-gradient(circle at 50% 32%, color-mix(in oklch, var(--primary) 14%, transparent), transparent 38%),
-    linear-gradient(165deg, var(--background) 0%, color-mix(in oklch, var(--muted) 72%, var(--background)) 100%);
+  overflow: clip;
+  padding: max(4rem, env(safe-area-inset-top)) 1.5rem max(2rem, env(safe-area-inset-bottom));
+  background: radial-gradient(ellipse at 50% 35%, var(--background), var(--muted));
 }
 
 .welcome-skip {
   position: absolute;
-  z-index: 30;
+  z-index: 3;
   top: max(1rem, env(safe-area-inset-top));
-  right: 1rem;
-  min-height: 2.75rem;
-  padding: 0 0.75rem;
+  right: max(1rem, env(safe-area-inset-right));
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 1px solid var(--border);
   border-radius: 999px;
-  color: var(--muted-foreground);
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
-.welcome-skip:hover {
+  background: var(--background);
   color: var(--foreground);
-  background: color-mix(in oklch, var(--muted) 75%, transparent);
+  font-size: 0.875rem;
 }
 
-.welcome-skip:focus-visible {
+.welcome-skip:focus-visible,
+.welcome-content h1:focus-visible {
   outline: 2px solid var(--ring);
-  outline-offset: 2px;
+  outline-offset: 5px;
 }
 
+/* Perspective stays on the stage; the camera and hinge move independently. */
 .welcome-intro {
   position: absolute;
-  z-index: 20;
+  z-index: 2;
   inset: 0;
   display: grid;
   place-items: center;
   pointer-events: none;
+  background: radial-gradient(ellipse at 50% 40%, #e9f2ed, #a6bdb3);
 }
 
 .welcome-fridge-stage {
-  width: 11rem;
-  height: 18rem;
-  perspective: 900px;
-  transform-origin: center;
+  width: clamp(10rem, 47vw, 13rem);
+  aspect-ratio: 0.6;
+  perspective: 1100px;
+  perspective-origin: 50% 45%;
 }
 
 .welcome-fridge {
   position: relative;
   width: 100%;
   height: 100%;
-  border: 0.3rem solid color-mix(in oklch, var(--foreground) 24%, var(--border));
-  border-radius: 1.5rem;
-  background: color-mix(in oklch, var(--primary) 18%, var(--background));
-  box-shadow: 0 1.5rem 4rem color-mix(in oklch, var(--foreground) 22%, transparent);
+  border: 7px solid #d4dfd9;
+  border-radius: 22px;
+  background: #b8ccc1;
+  box-shadow: 0 28px 35px -18px #18372c70, inset 0 0 0 2px #81998c;
+  transform-style: preserve-3d;
+  transform-origin: 50% 45%;
 }
 
 .welcome-fridge-interior {
   position: absolute;
-  inset: 0.45rem;
+  inset: 5px;
   overflow: hidden;
-  border-radius: 1rem;
-  background: linear-gradient(145deg, #f9fff8 0%, #d9f4e8 55%, #b7dfd0 100%);
-  box-shadow: inset 0 0 2.5rem rgb(255 255 255 / 90%);
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 50% 0%, #fffef2, #e2f3e7 55%, #a4c5b5);
+  box-shadow: inset 8px 0 15px #5b786c30, inset -8px 0 15px #5b786c30;
+}
+
+.welcome-fridge-interior::before {
+  content: "";
+  position: absolute;
+  top: 9px;
+  left: 24%;
+  width: 52%;
+  height: 5px;
+  border-radius: 50%;
+  background: #fffef3;
+  box-shadow: 0 5px 25px 12px #fffde7;
 }
 
 .welcome-shelf {
-  position: relative;
-  display: block;
-  height: 0.2rem;
-  margin: 5.2rem 0.7rem 0;
-  background: rgb(91 133 122 / 35%);
-  box-shadow: 0 0.15rem 0 rgb(255 255 255 / 70%);
+  position: absolute;
+  inset: 37% 5% auto;
+  height: 5px;
+  border-radius: 2px;
+  background: linear-gradient(#ffffffdc, #87a89a);
+  box-shadow: 0 5px 8px #50786620;
 }
+
+.welcome-shelf + .welcome-shelf { top: 72%; }
 
 .welcome-food {
   position: absolute;
-  bottom: 1.2rem;
-  width: 2.1rem;
-  border-radius: 0.45rem 0.45rem 0.7rem 0.7rem;
+  bottom: 29%;
+  width: 22%;
+  border: 1px solid #ffffff60;
+  border-radius: 7px 7px 10px 10px;
+  box-shadow: inset -6px 0 8px #00000012;
 }
 
-.welcome-food-left {
-  left: 1.25rem;
-  height: 3.2rem;
-  background: #efb84d;
-}
+.welcome-food-left { left: 15%; height: 22%; background: #e9bb69; }
+.welcome-food-right { right: 16%; height: 28%; background: #83ad94; }
 
-.welcome-food-right {
-  right: 1.25rem;
-  height: 4rem;
-  background: #78ad8b;
-}
-
+/* Both faces stay attached to the same hinge past the edge-on moment. */
 .welcome-fridge-door {
   position: absolute;
-  z-index: 2;
-  inset: -0.3rem;
-  border: 0.3rem solid color-mix(in oklch, var(--foreground) 24%, var(--border));
-  border-radius: 1.5rem;
-  background: linear-gradient(145deg, #f9faf8 0%, #e6ebe8 100%);
-  transform-origin: left center;
+  inset: -4px;
+  transform-origin: 0 50%;
   transform-style: preserve-3d;
+  transform: rotateY(0deg);
+}
+
+.welcome-door-front,
+.welcome-door-back {
+  position: absolute;
+  inset: 0;
+  border: 1px solid #a8bcb0;
+  border-radius: 18px;
   backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.welcome-door-front {
+  background: linear-gradient(110deg, #fbfcfa, #edf1ed 48%, #c8d5cc);
+  box-shadow: inset 3px 2px 3px #fff, inset -4px 0 6px #718b7c35;
+  transform: translateZ(3px);
+}
+
+.welcome-door-back {
+  padding: 15%;
+  background: linear-gradient(100deg, #b7cec0, #edf5ef 30%, #dae9df);
+  box-shadow: inset 0 0 0 9px #95af9e, inset 0 0 20px #607c6d40;
+  transform: rotateY(180deg) translateZ(3px);
+}
+
+.welcome-door-back span {
+  display: block;
+  height: 22%;
+  margin-top: 38%;
+  border: 2px solid #b3c9bc;
+  border-radius: 6px;
+  background: linear-gradient(#ffffff70, #c3d8c8);
 }
 
 .welcome-handle {
   position: absolute;
-  top: 2.1rem;
-  right: 1rem;
-  width: 0.3rem;
-  height: 3.5rem;
-  border-radius: 999px;
-  background: #71807b;
-  box-shadow: 0.1rem 0.1rem 0 rgb(255 255 255 / 70%);
+  top: 20%;
+  right: 10%;
+  width: 7px;
+  height: 30%;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #8b9d91, #eff4ee 55%, #b4c3b9);
+  box-shadow: -3px 2px 4px #3b564550;
 }
 
 .welcome-freezer-line {
   position: absolute;
-  right: 0;
-  bottom: 5.1rem;
-  left: 0;
-  height: 0.2rem;
-  background: #bdc7c2;
+  inset: 73% 0 auto;
+  height: 3px;
+  background: #9db0a3;
+  box-shadow: 0 1px 0 #fff;
 }
 
+/* Soft gradient edges provide fog without animating expensive blur filters. */
+.welcome-light {
+  position: absolute;
+  inset: -40% -80%;
+  opacity: 0;
+  background: radial-gradient(ellipse, #fffdeebf, #eaffef50 35%, transparent 68%);
+  transform: translateZ(12px) scale(0.7);
+  pointer-events: none;
+}
+
+.welcome-mist {
+  position: absolute;
+  inset: 0;
+  transform: translateZ(25px);
+  pointer-events: none;
+}
+
+.welcome-mist span {
+  --drift: -35%;
+  position: absolute;
+  left: -35%;
+  top: 40%;
+  width: 170%;
+  height: 65%;
+  opacity: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 30% 55%, #ffffffc9, transparent 48%),
+    radial-gradient(ellipse at 65% 40%, #effff5b8, transparent 55%);
+}
+
+.welcome-mist span:nth-child(2) { --drift: 30%; top: 20%; }
+.welcome-mist span:nth-child(3) { --drift: -10%; top: 58%; }
+
+/* Final content uses the team's theme tokens. */
 .welcome-content {
-  position: relative;
-  z-index: 10;
   width: min(100%, 26rem);
   text-align: center;
-  opacity: 0;
-  transform: translateY(1rem) scale(0.96);
 }
 
-.welcome-logo {
-  width: 5rem;
-  height: 5rem;
-  margin: 0 auto 1rem;
-  border-radius: 1.25rem;
-  box-shadow: 0 0.75rem 2rem color-mix(in oklch, var(--foreground) 14%, transparent);
+.welcome-logo { display: block; width: 10rem; height: auto; margin: 0 auto 1.75rem; }
+.welcome-brand { margin-bottom: 0.75rem; color: var(--muted-foreground); font-size: 0.8rem; font-weight: 600; letter-spacing: 0.15em; text-transform: uppercase; }
+.welcome-content h1 { font-size: clamp(2rem, 8.5vw, 3rem); font-weight: 650; letter-spacing: -0.045em; line-height: 1.08; text-wrap: balance; }
+.welcome-description { margin: 1.25rem auto 0; color: var(--muted-foreground); font-size: 1rem; line-height: 1.65; text-wrap: balance; }
+.welcome-actions { display: grid; gap: 0.75rem; margin-top: 2rem; }
+
+/* All layers use one clock; only transforms and opacity change each frame. */
+.welcome-page[data-intro-state="playing"] .welcome-intro { animation: welcome-scene var(--welcome-duration) linear both; }
+.welcome-page[data-intro-state="playing"] .welcome-fridge { animation: welcome-camera var(--welcome-duration) var(--welcome-ease) both; }
+.welcome-page[data-intro-state="playing"] .welcome-fridge-door { animation: welcome-door var(--welcome-duration) var(--welcome-ease) both; }
+.welcome-page[data-intro-state="playing"] .welcome-light { animation: welcome-light var(--welcome-duration) ease-out both; }
+.welcome-page[data-intro-state="playing"] .welcome-mist span { animation: welcome-mist var(--welcome-duration) ease-out both; }
+.welcome-page[data-intro-state="playing"] .welcome-mist span:nth-child(2) { animation-name: welcome-mist-late; }
+.welcome-page[data-intro-state="playing"] .welcome-content { animation: welcome-reveal var(--welcome-duration) ease-out both; }
+.welcome-page[data-intro-state="finished"] .welcome-intro { display: none; }
+
+@keyframes welcome-door {
+  0%, 8% { transform: rotateY(0deg); }
+  60%, 100% { transform: rotateY(-112deg); }
 }
 
-.welcome-brand {
-  margin-bottom: 0.6rem;
-  color: var(--muted-foreground);
-  font-size: 0.875rem;
-  font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+@keyframes welcome-camera {
+  0%, 44% { transform: translateZ(0); }
+  100% { transform: translateZ(920px); }
 }
 
-.welcome-content h1 {
-  font-size: clamp(2rem, 9vw, 3.25rem);
-  font-weight: 700;
-  letter-spacing: -0.045em;
-  line-height: 1.02;
-  text-wrap: balance;
+@keyframes welcome-light {
+  0%, 12% { opacity: 0; transform: translateZ(12px) scale(0.7); }
+  45%, 75% { opacity: 1; }
+  100% { opacity: 0; transform: translateZ(12px) scale(1.5); }
 }
 
-.welcome-description {
-  max-width: 22rem;
-  margin: 1rem auto 0;
-  color: var(--muted-foreground);
-  font-size: 1rem;
-  line-height: 1.55;
-  text-wrap: balance;
+@keyframes welcome-mist {
+  0%, 22% { opacity: 0; transform: translate(0, 5%) scale(0.65); }
+  48% { opacity: 0.85; }
+  100% { opacity: 0; transform: translate(var(--drift), -28%) scale(1.65); }
 }
 
-.welcome-actions {
-  display: grid;
-  gap: 0.75rem;
-  margin-top: 2rem;
+@keyframes welcome-mist-late {
+  0%, 34% { opacity: 0; transform: translate(0, 8%) scale(0.6); }
+  62% { opacity: 0.75; }
+  100% { opacity: 0; transform: translate(var(--drift), -40%) scale(1.8); }
 }
 
-.welcome-page[data-intro-state="playing"] .welcome-fridge-door {
-  animation: welcome-door-open 700ms cubic-bezier(0.22, 0.8, 0.2, 1) 220ms forwards;
+@keyframes welcome-scene {
+  0%, 70% { opacity: 1; }
+  96%, 100% { opacity: 0; }
 }
 
-.welcome-page[data-intro-state="playing"] .welcome-fridge-stage {
-  animation: welcome-zoom-in 650ms cubic-bezier(0.4, 0, 0.2, 1) 950ms forwards;
-}
-
-.welcome-page[data-intro-state="playing"] .welcome-content {
-  animation: welcome-content-in 480ms ease-out 1320ms forwards;
-}
-
-.welcome-page[data-intro-state="finished"] .welcome-intro {
-  display: none;
-}
-
-.welcome-page[data-intro-state="finished"] .welcome-content {
-  opacity: 1;
-  transform: none;
-}
-
-@keyframes welcome-door-open {
-  to { transform: rotateY(-104deg); }
-}
-
-@keyframes welcome-zoom-in {
-  55% { opacity: 1; }
-  to { opacity: 0; transform: scale(4.6); }
-}
-
-@keyframes welcome-content-in {
-  to { opacity: 1; transform: none; }
-}
-
-@media (min-width: 40rem) {
-  .welcome-page { padding-inline: 2rem; }
-  .welcome-actions { grid-template-columns: 1fr 1fr; }
+@keyframes welcome-reveal {
+  0%, 70% { opacity: 0; transform: translateY(12px); }
+  100% { opacity: 1; transform: translateY(0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .welcome-page *,
-  .welcome-page *::before,
-  .welcome-page *::after {
-    animation-duration: 0.01ms !important;
-    animation-delay: 0ms !important;
-    scroll-behavior: auto !important;
-  }
+  .welcome-page[data-intro-state] .welcome-intro,
+  .welcome-skip { display: none; }
+  .welcome-page[data-intro-state] .welcome-content { animation: none; }
 }

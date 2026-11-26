@@ -70,3 +70,31 @@ it('US-16-T-1 AC5 starts reduced-motion users on the static final state', () => 
   expect(screen.getByRole('main')).toHaveAttribute('data-intro-state', 'finished')
   expect(screen.queryByRole('button', { name: 'Skip intro' })).not.toBeInTheDocument()
 })
+
+it('US-16-T-1 AC4 preserves keyboard focus when Skip intro disappears', () => {
+  reducedMotion(false)
+  render(<Welcome onSignIn={vi.fn()} onCreateAccount={vi.fn()} />)
+  const skip = screen.getByRole('button', { name: 'Skip intro' })
+  skip.focus()
+  fireEvent.click(skip)
+
+  expect(screen.getByRole('heading')).toHaveFocus()
+  expect(screen.queryByRole('button', { name: 'Skip intro' })).not.toBeInTheDocument()
+})
+
+it('US-16-T-1 AC5 stops an active intro when reduced motion is enabled', () => {
+  const motion = { matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }
+  vi.stubGlobal('matchMedia', vi.fn().mockReturnValue(motion))
+  const { unmount } = render(<Welcome onSignIn={vi.fn()} onCreateAccount={vi.fn()} />)
+  const onChange = motion.addEventListener.mock.calls[0][1]
+
+  act(() => {
+    motion.matches = true
+    onChange()
+  })
+
+  expect(screen.getByRole('main')).toHaveAttribute('data-intro-state', 'finished')
+  expect(screen.queryByRole('button', { name: 'Skip intro' })).not.toBeInTheDocument()
+  unmount()
+  expect(motion.removeEventListener).toHaveBeenCalledWith('change', onChange)
+})
