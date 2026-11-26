@@ -20,10 +20,13 @@ ever, and it names the task file, the branch, both tags, the test names and the 
 | US-7 | 2.4 Review and confirm inventory entries | 2 |
 | US-8 | 3.1 Calculate effective expiration dates | 3 |
 | US-9 | 3.2 Scan multiple products | 3 |
-| US-10 | 4.1 Create a refrigerator | 4 |
-| US-11 | 4.2 Invitation links and joining | 4 |
-| US-12 | 4.3 View and manage shared inventory | 4 |
-| US-13 | 4.4 Leave a refrigerator | 4 |
+| US-10 | 4.1 Create a refrigerator | 4 (backlog) |
+| US-11 | 4.2 Invitation links and joining | 4 (backlog) |
+| US-12 | 4.3 View and manage shared inventory | 4 (backlog) |
+| US-13 | 4.4 Leave a refrigerator | 4 (backlog) |
+| US-14 | 4.5 Use FridgeWatch anywhere | 4 |
+| US-15 | 4.6 Organize items by location and category | 4 |
+| US-16 | 4.7 Welcome page and redesign | 4 |
 
 Already used, don't reuse: `US-1-T-1` (login page), `US-1-T-2` (logout), `US-2-T-1` (delete
 button), `US-2-T-2` (add-item form), `US-3-T-1` (warnings banner). To claim the next free ID,
