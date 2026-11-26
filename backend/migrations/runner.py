@@ -10,9 +10,10 @@ from sqlalchemy import (
     select,
     text,
 )
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import Connection, Engine
 
 MIGRATION_VERSION = "0001_add_product_barcode_schema"
+USER_NAME_MIGRATION_VERSION = "0002_add_user_name"
 
 _migration_metadata = MetaData()
 _schema_migrations = Table(
@@ -31,27 +32,59 @@ _products = Table(
 )
 
 
+def _apply_product_barcode_migration(
+    connection: Connection, applied_versions: set[str]
+) -> None:
+    """Add food_type and barcode columns to food_items and create products table."""
+    if MIGRATION_VERSION in applied_versions:
+        return
+
+    inspector = inspect(connection)
+    if not inspector.has_table("food_items"):
+        raise RuntimeError("Cannot migrate database: food_items table does not exist")
+
+    existing_columns = {
+        column["name"] for column in inspector.get_columns("food_items")
+    }
+    if "food_type" not in existing_columns:
+        connection.execute(text("ALTER TABLE food_items ADD COLUMN food_type VARCHAR"))
+    if "barcode" not in existing_columns:
+        connection.execute(text("ALTER TABLE food_items ADD COLUMN barcode VARCHAR"))
+
+    _products.create(connection, checkfirst=True)
+    connection.execute(
+        _schema_migrations.insert().values(version=MIGRATION_VERSION)
+    )
+
+
+def _apply_user_name_migration(
+    connection: Connection, applied_versions: set[str]
+) -> None:
+    """Add nullable name column to existing users table."""
+    if USER_NAME_MIGRATION_VERSION in applied_versions:
+        return
+
+    inspector = inspect(connection)
+    if not inspector.has_table("users"):
+        return
+
+    existing_columns = {
+        column["name"] for column in inspector.get_columns("users")
+    }
+    if "name" not in existing_columns:
+        connection.execute(text("ALTER TABLE users ADD COLUMN name VARCHAR"))
+
+    connection.execute(
+        _schema_migrations.insert().values(version=USER_NAME_MIGRATION_VERSION)
+    )
+
+
 def run_migrations(engine: Engine) -> None:
-    """Add barcode-related columns and the products cache table once."""
+    """Apply pending versioned schema updates once."""
     with engine.begin() as connection:
         _schema_migrations.create(connection, checkfirst=True)
-        applied_versions = connection.execute(select(_schema_migrations.c.version)).scalars()
-        if MIGRATION_VERSION in applied_versions:
-            return
-
-        inspector = inspect(connection)
-        if not inspector.has_table("food_items"):
-            raise RuntimeError("Cannot migrate database: food_items table does not exist")
-
-        existing_columns = {
-            column["name"] for column in inspector.get_columns("food_items")
-        }
-        if "food_type" not in existing_columns:
-            connection.execute(text("ALTER TABLE food_items ADD COLUMN food_type VARCHAR"))
-        if "barcode" not in existing_columns:
-            connection.execute(text("ALTER TABLE food_items ADD COLUMN barcode VARCHAR"))
-
-        _products.create(connection, checkfirst=True)
-        connection.execute(
-            _schema_migrations.insert().values(version=MIGRATION_VERSION)
+        applied_versions = set(
+            connection.execute(select(_schema_migrations.c.version)).scalars()
         )
+        _apply_product_barcode_migration(connection, applied_versions)
+        _apply_user_name_migration(connection, applied_versions)
