@@ -126,5 +126,234 @@
     }
   html {
     @apply font-sans;
-    }
+  }
+}
+
+.welcome-page {
+  position: relative;
+  display: grid;
+  min-height: 100vh;
+  min-height: 100svh;
+  place-items: center;
+  overflow: hidden;
+  padding: 4.5rem 1.25rem 2rem;
+  background:
+    radial-gradient(circle at 50% 32%, color-mix(in oklch, var(--primary) 14%, transparent), transparent 38%),
+    linear-gradient(165deg, var(--background) 0%, color-mix(in oklch, var(--muted) 72%, var(--background)) 100%);
+}
+
+.welcome-skip {
+  position: absolute;
+  z-index: 30;
+  top: max(1rem, env(safe-area-inset-top));
+  right: 1rem;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border-radius: 999px;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.welcome-skip:hover {
+  color: var(--foreground);
+  background: color-mix(in oklch, var(--muted) 75%, transparent);
+}
+
+.welcome-skip:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.welcome-intro {
+  position: absolute;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.welcome-fridge-stage {
+  width: 11rem;
+  height: 18rem;
+  perspective: 900px;
+  transform-origin: center;
+}
+
+.welcome-fridge {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border: 0.3rem solid color-mix(in oklch, var(--foreground) 24%, var(--border));
+  border-radius: 1.5rem;
+  background: color-mix(in oklch, var(--primary) 18%, var(--background));
+  box-shadow: 0 1.5rem 4rem color-mix(in oklch, var(--foreground) 22%, transparent);
+}
+
+.welcome-fridge-interior {
+  position: absolute;
+  inset: 0.45rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: linear-gradient(145deg, #f9fff8 0%, #d9f4e8 55%, #b7dfd0 100%);
+  box-shadow: inset 0 0 2.5rem rgb(255 255 255 / 90%);
+}
+
+.welcome-shelf {
+  position: relative;
+  display: block;
+  height: 0.2rem;
+  margin: 5.2rem 0.7rem 0;
+  background: rgb(91 133 122 / 35%);
+  box-shadow: 0 0.15rem 0 rgb(255 255 255 / 70%);
+}
+
+.welcome-food {
+  position: absolute;
+  bottom: 1.2rem;
+  width: 2.1rem;
+  border-radius: 0.45rem 0.45rem 0.7rem 0.7rem;
+}
+
+.welcome-food-left {
+  left: 1.25rem;
+  height: 3.2rem;
+  background: #efb84d;
+}
+
+.welcome-food-right {
+  right: 1.25rem;
+  height: 4rem;
+  background: #78ad8b;
+}
+
+.welcome-fridge-door {
+  position: absolute;
+  z-index: 2;
+  inset: -0.3rem;
+  border: 0.3rem solid color-mix(in oklch, var(--foreground) 24%, var(--border));
+  border-radius: 1.5rem;
+  background: linear-gradient(145deg, #f9faf8 0%, #e6ebe8 100%);
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+}
+
+.welcome-handle {
+  position: absolute;
+  top: 2.1rem;
+  right: 1rem;
+  width: 0.3rem;
+  height: 3.5rem;
+  border-radius: 999px;
+  background: #71807b;
+  box-shadow: 0.1rem 0.1rem 0 rgb(255 255 255 / 70%);
+}
+
+.welcome-freezer-line {
+  position: absolute;
+  right: 0;
+  bottom: 5.1rem;
+  left: 0;
+  height: 0.2rem;
+  background: #bdc7c2;
+}
+
+.welcome-content {
+  position: relative;
+  z-index: 10;
+  width: min(100%, 26rem);
+  text-align: center;
+  opacity: 0;
+  transform: translateY(1rem) scale(0.96);
+}
+
+.welcome-logo {
+  width: 5rem;
+  height: 5rem;
+  margin: 0 auto 1rem;
+  border-radius: 1.25rem;
+  box-shadow: 0 0.75rem 2rem color-mix(in oklch, var(--foreground) 14%, transparent);
+}
+
+.welcome-brand {
+  margin-bottom: 0.6rem;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.welcome-content h1 {
+  font-size: clamp(2rem, 9vw, 3.25rem);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+
+.welcome-description {
+  max-width: 22rem;
+  margin: 1rem auto 0;
+  color: var(--muted-foreground);
+  font-size: 1rem;
+  line-height: 1.55;
+  text-wrap: balance;
+}
+
+.welcome-actions {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+.welcome-page[data-intro-state="playing"] .welcome-fridge-door {
+  animation: welcome-door-open 700ms cubic-bezier(0.22, 0.8, 0.2, 1) 220ms forwards;
+}
+
+.welcome-page[data-intro-state="playing"] .welcome-fridge-stage {
+  animation: welcome-zoom-in 650ms cubic-bezier(0.4, 0, 0.2, 1) 950ms forwards;
+}
+
+.welcome-page[data-intro-state="playing"] .welcome-content {
+  animation: welcome-content-in 480ms ease-out 1320ms forwards;
+}
+
+.welcome-page[data-intro-state="finished"] .welcome-intro {
+  display: none;
+}
+
+.welcome-page[data-intro-state="finished"] .welcome-content {
+  opacity: 1;
+  transform: none;
+}
+
+@keyframes welcome-door-open {
+  to { transform: rotateY(-104deg); }
+}
+
+@keyframes welcome-zoom-in {
+  55% { opacity: 1; }
+  to { opacity: 0; transform: scale(4.6); }
+}
+
+@keyframes welcome-content-in {
+  to { opacity: 1; transform: none; }
+}
+
+@media (min-width: 40rem) {
+  .welcome-page { padding-inline: 2rem; }
+  .welcome-actions { grid-template-columns: 1fr 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-page *,
+  .welcome-page *::before,
+  .welcome-page *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
 }
