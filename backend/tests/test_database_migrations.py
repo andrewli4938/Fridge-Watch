@@ -49,3 +49,46 @@ def test_US_9_T_1_migrates_existing_food_items_without_data_loss() -> None:
     assert saved_item.barcode is None
 
     engine.dispose()
+
+
+def test_US_15_T_1_AC1_migrates_unknown_items_to_fridge() -> None:
+    engine = create_engine("sqlite://")
+    old_metadata = MetaData()
+    food_items = Table(
+        "food_items",
+        old_metadata,
+        Column("id", Integer, primary_key=True),
+        Column("name", String, nullable=False),
+        Column("category", String, nullable=False),
+        Column("food_type", String, nullable=True),
+        Column("barcode", String, nullable=True),
+    )
+    old_metadata.create_all(engine)
+
+    with engine.begin() as connection:
+        connection.execute(
+            food_items.insert(),
+            [
+                {"id": 1, "name": "Soup", "category": "unknown", "food_type": "leftovers", "barcode": None},
+                {"id": 2, "name": "Milk", "category": "UNKNOWN", "food_type": "dairy", "barcode": "111"},
+                {"id": 3, "name": "Peas", "category": "freezer", "food_type": "produce", "barcode": None},
+                {"id": 4, "name": "Eggs", "category": "fridge", "food_type": "eggs", "barcode": None},
+            ],
+        )
+
+    run_migrations(engine)
+    run_migrations(engine)
+
+    with engine.connect() as connection:
+        rows = connection.execute(
+            text("SELECT id, name, category, food_type, barcode FROM food_items ORDER BY id")
+        ).all()
+
+    assert [(row.id, row.name, row.category, row.food_type, row.barcode) for row in rows] == [
+        (1, "Soup", "fridge", "leftovers", None),
+        (2, "Milk", "fridge", "dairy", "111"),
+        (3, "Peas", "freezer", "produce", None),
+        (4, "Eggs", "fridge", "eggs", None),
+    ]
+
+    engine.dispose()

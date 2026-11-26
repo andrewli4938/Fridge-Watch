@@ -1,4 +1,4 @@
-export type StorageLocation = 'fridge' | 'freezer' | 'unknown'
+export type StorageLocation = 'fridge' | 'freezer'
 
 export interface LocationPickerProps {
   value: StorageLocation
@@ -29,7 +29,6 @@ export function LocationPicker({
         onChange={(e) => onChange(e.target.value as StorageLocation)}
         className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
       >
-        <option value="unknown">Unknown</option>
         <option value="fridge">Fridge</option>
         <option value="freezer">Freezer</option>
       </select>

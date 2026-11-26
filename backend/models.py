@@ -17,7 +17,7 @@ class FoodItem(Base):
     id = Column(Integer, primary_key=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     name = Column(String, nullable=False)
-    category = Column(String, nullable=False, default="unknown")
+    category = Column(String, nullable=False, default="fridge")
     printed_expiration_date = Column(Date, nullable=True)
     opened_date = Column(Date, nullable=True)
     shelf_life_days = Column(Integer, nullable=True)

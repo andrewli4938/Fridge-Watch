@@ -24,7 +24,7 @@ describe('toReviewRows', () => {
   })
 
   it('US-7-T-1 AC3 turns a food type outside the contract list into null', () => {
-    const [row] = toReviewRows([{ barcode: '9', name: '', category: 'unknown', food_type: 'snacks' }])
+    const [row] = toReviewRows([{ barcode: '9', name: '', category: 'fridge', food_type: 'snacks' }])
     expect(row.food_type).toBeNull()
     expect(row.name).toBe('')
   })

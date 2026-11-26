@@ -15,7 +15,7 @@ import { getProduct } from '@/services/productApi'
  * HandoffRow shape:
  *   - barcode: string | null
  *   - name: string
- *   - category: 'fridge' | 'freezer' | 'unknown'
+ *   - category: 'fridge' | 'freezer'
  *   - food_type: string | null
  * Compatible with POST /items/batch in docs/api-contract.md.
  * Rows with empty name are passed through for the review screen to handle/block.
@@ -39,7 +39,7 @@ export interface ScannerPageProps {
 }
 
 export function ScannerPage({ onScan, onReview, token, signal, onUnauthorized }: ScannerPageProps) {
-  const [currentLocation, setCurrentLocation] = useState<StorageLocation>('unknown')
+  const [currentLocation, setCurrentLocation] = useState<StorageLocation>('fridge')
   const [rows, setRows] = useState<ScannedRow[]>([])
   const [isCameraActive, setIsCameraActive] = useState(false)
   const [isFlashing, setIsFlashing] = useState(false)

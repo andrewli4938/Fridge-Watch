@@ -247,11 +247,19 @@ describe('ScannerPage (US-9-T-4)', () => {
     expect(screen.getByTestId('scan-session-list')).toBeInTheDocument()
   })
 
-  it('US-9-T-4: AC 4 - location picker defaults to Unknown when scanner screen first opens', () => {
+  it('US-9-T-4: AC 4 - location picker defaults to Fridge when scanner screen first opens', () => {
     render(<ScannerPage />)
 
     const picker = screen.getByRole('combobox', { name: /location|adding to/i })
-    expect(picker).toHaveValue('unknown')
+    expect(picker).toHaveValue('fridge')
+  })
+
+  it('US-15-T-1 AC5 location picker defaults to fridge and offers only Fridge and Freezer', () => {
+    render(<ScannerPage />)
+
+    const picker = screen.getByRole('combobox', { name: /location|adding to/i }) as HTMLSelectElement
+    expect(picker).toHaveValue('fridge')
+    expect(Array.from(picker.options).map((option) => option.value)).toEqual(['fridge', 'freezer'])
   })
 
   it('US-9-T-4: AC 1 - after a successful decode, a row appears in the session list showing product name from lookup', async () => {
@@ -329,7 +337,7 @@ describe('ScannerPage (US-9-T-4)', () => {
     })
 
     const items = screen.getAllByRole('listitem')
-    expect(items[0]).toHaveTextContent(/unknown/i)
+    expect(items[0]).toHaveTextContent(/fridge/i)
     expect(items[1]).toHaveTextContent(/freezer/i)
   })
 
@@ -451,7 +459,7 @@ describe('ScannerPage (US-9-T-4)', () => {
         {
           barcode: '111',
           name: 'Organic Milk',
-          category: 'unknown',
+          category: 'fridge',
           food_type: 'dairy',
         },
       ])
@@ -461,7 +469,7 @@ describe('ScannerPage (US-9-T-4)', () => {
             {
               barcode: '111',
               name: 'Organic Milk',
-              category: 'unknown',
+              category: 'fridge',
               food_type: 'dairy',
             },
           ],
@@ -496,7 +504,7 @@ describe('ScannerPage (US-9-T-4)', () => {
         {
           barcode: '404000',
           name: '',
-          category: 'unknown',
+          category: 'fridge',
           food_type: null,
         },
       ])
@@ -528,7 +536,7 @@ describe('ScannerPage (US-9-T-4)', () => {
         {
           barcode: '987654',
           name: '',
-          category: 'unknown',
+          category: 'fridge',
           food_type: null,
         },
       ])

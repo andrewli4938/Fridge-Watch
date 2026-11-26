@@ -25,9 +25,13 @@ import backend.models  # noqa: F401 — ensures models are registered
 from backend.models import FoodItem, Product, User
 
 
+ALLOWED_CATEGORIES = {"fridge", "freezer"}
+INVALID_CATEGORY_MESSAGE = "Category must be fridge or freezer."
+
+
 class ItemCreate(BaseModel):
     name: str
-    category: str = "unknown"
+    category: str = "fridge"
     food_type: str | None = None
     barcode: str | None = None
     printed_expiration_date: date | None = None
@@ -176,16 +180,25 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> LoginResponse
     return LoginResponse(access_token=create_access_token(user.id), token_type="bearer")
 
 
+def _normalize_category(category: str) -> str:
+    """Validate and normalize storage category to 'fridge' or 'freezer'."""
+    normalized = category.strip().lower()
+    if normalized not in ALLOWED_CATEGORIES:
+        raise HTTPException(status_code=400, detail=INVALID_CATEGORY_MESSAGE)
+    return normalized
+
+
 @app.post("/items", response_model=ItemResponse, status_code=201)
 def create_item(
     item: ItemCreate,
     user_id: int = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ) -> ItemResponse:
+    category = _normalize_category(item.category)
     new_item = FoodItem(
         user_id=user_id,
         name=item.name,
-        category=item.category,
+        category=category,
         food_type=item.food_type,
         barcode=item.barcode,
         printed_expiration_date=item.printed_expiration_date,
@@ -204,18 +217,19 @@ def create_items_batch(
     user_id: int = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ) -> list[ItemResponse]:
+    normalized_categories = [_normalize_category(item.category) for item in items]
     new_items = [
         FoodItem(
             user_id=user_id,
             name=item.name,
-            category=item.category,
+            category=category,
             food_type=item.food_type,
             barcode=item.barcode,
             printed_expiration_date=item.printed_expiration_date,
             opened_date=item.opened_date,
             shelf_life_days=item.shelf_life_days,
         )
-        for item in items
+        for item, category in zip(items, normalized_categories)
         for _ in range(item.quantity)
     ]
     db.add_all(new_items)

@@ -7,7 +7,7 @@ import { FOOD_TYPES } from '@/types/foodItem'
 
 const yogurt: HandoffRow = { barcode: '111', name: 'Greek Yogurt', category: 'fridge', food_type: 'dairy' }
 const peas: HandoffRow = { barcode: '222', name: 'Peas', category: 'freezer', food_type: null }
-const unfound: HandoffRow = { barcode: '333', name: '', category: 'unknown', food_type: null }
+const unfound: HandoffRow = { barcode: '333', name: '', category: 'fridge', food_type: null }
 
 function field(label: string, row: number) {
   return screen.getByLabelText(`${label} for row ${row}`) as HTMLInputElement
@@ -77,7 +77,7 @@ describe('ReviewPage (US-7-T-1)', () => {
     expect(field('Food type', 1).value).toBe('dairy')
     expect(field('Printed date', 1).value).toBe('')
     expect(field('Shelf life (days)', 1).value).toBe('')
-    expect(field('Location', 3).value).toBe('unknown')
+    expect(field('Location', 3).value).toBe('fridge')
     expect(field('Printed date', 3).value).toBe('')
   })
 
@@ -85,7 +85,7 @@ describe('ReviewPage (US-7-T-1)', () => {
     render(<ReviewPage rows={[yogurt]} onBack={vi.fn()} onSave={vi.fn()} />)
     const optionValues = (label: string) =>
       Array.from((field(label, 1) as unknown as HTMLSelectElement).options).map((option) => option.value)
-    expect(optionValues('Location')).toEqual(['fridge', 'freezer', 'unknown'])
+    expect(optionValues('Location')).toEqual(['fridge', 'freezer'])
     expect(optionValues('Food type')).toEqual(['', ...FOOD_TYPES])
     expect((field('Food type', 1) as unknown as HTMLSelectElement).options[0].textContent).toBe('None')
   })
@@ -323,8 +323,8 @@ describe('ReviewPage bulk edits (US-7-T-3)', () => {
     select(3)
     bulk('Set location', 'freezer', 'Apply location')
     expect([1, 2, 3].map((row) => field('Location', row).value)).toEqual(['freezer', 'freezer', 'freezer'])
-    bulk('Set location', 'unknown', 'Apply location')
-    expect([1, 2, 3].map((row) => field('Location', row).value)).toEqual(['unknown', 'freezer', 'unknown'])
+    bulk('Set location', 'fridge', 'Apply location')
+    expect([1, 2, 3].map((row) => field('Location', row).value)).toEqual(['fridge', 'freezer', 'fridge'])
   })
 
   it('US-7-T-3 AC4 applies a food type, including None, to the selected rows only', () => {
@@ -387,15 +387,29 @@ describe('ReviewPage bulk edits (US-7-T-3)', () => {
     const onSave = vi.fn().mockResolvedValue(undefined)
     render(<ReviewPage rows={[yogurt, peas]} onBack={vi.fn()} onSave={onSave} />)
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select all' }))
-    bulk('Set location', 'unknown', 'Apply location')
+    bulk('Set location', 'fridge', 'Apply location')
     bulk('Set food type', 'other', 'Apply food type')
     bulk('Set opened date', '2026-11-20', 'Apply opened date')
     fireEvent.click(screen.getByRole('button', { name: 'Save all' }))
     await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
     const sent = onSave.mock.calls[0][0] as { category: string; food_type: string | null; opened_date: string | null }[]
     expect(sent.map(({ category, food_type, opened_date }) => ({ category, food_type, opened_date }))).toEqual([
-      { category: 'unknown', food_type: 'other', opened_date: '2026-11-20' },
-      { category: 'unknown', food_type: 'other', opened_date: '2026-11-20' },
+      { category: 'fridge', food_type: 'other', opened_date: '2026-11-20' },
+      { category: 'fridge', food_type: 'other', opened_date: '2026-11-20' },
     ])
+  })
+
+  it('US-15-T-1 AC5 row and bulk location selects offer only fridge and freezer', () => {
+    render(<ReviewPage rows={[yogurt]} onBack={vi.fn()} onSave={vi.fn()} />)
+    select(1)
+    const rowLocationValues = Array.from(
+      (field('Location', 1) as unknown as HTMLSelectElement).options,
+    ).map((option) => option.value)
+    const bulkLocationValues = Array.from(
+      (screen.getByLabelText('Set location') as HTMLSelectElement).options,
+    ).map((option) => option.value)
+
+    expect(rowLocationValues).toEqual(['fridge', 'freezer'])
+    expect(bulkLocationValues).toEqual(['', 'fridge', 'freezer'])
   })
 })

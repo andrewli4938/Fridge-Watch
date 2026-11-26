@@ -10,7 +10,7 @@ export interface BulkActionBarProps {
   onClear: () => void
 }
 
-const LOCATIONS: FoodCategory[] = ['fridge', 'freezer', 'unknown']
+const LOCATIONS: FoodCategory[] = ['fridge', 'freezer']
 const fieldClass =
   'h-8 rounded-md border border-input bg-background px-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
 

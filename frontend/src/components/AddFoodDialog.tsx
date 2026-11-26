@@ -10,7 +10,7 @@ interface AddFoodDialogProps {
 
 export function AddFoodDialog({ onClose, onSubmit }: AddFoodDialogProps) {
   const [name, setName] = useState('')
-  const [category, setCategory] = useState<FoodCategory>('unknown')
+  const [category, setCategory] = useState<FoodCategory>('fridge')
   const [foodType, setFoodType] = useState<FoodType | ''>('')
   const [printedExpirationDate, setPrintedExpirationDate] = useState('')
   const [openedDate, setOpenedDate] = useState('')
@@ -66,7 +66,6 @@ export function AddFoodDialog({ onClose, onSubmit }: AddFoodDialogProps) {
           <div className="space-y-2">
             <label htmlFor="food-category" className="text-sm font-medium">Storage location</label>
             <select id="food-category" value={category} onChange={(event) => setCategory(event.target.value as FoodCategory)} className="h-10 w-full rounded-lg border bg-background px-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-              <option value="unknown">Unknown</option>
               <option value="fridge">Fridge</option>
               <option value="freezer">Freezer</option>
             </select>

@@ -25,7 +25,7 @@ describe('ScanSessionList', () => {
       barcode: '112233445566',
       name: 'Granola Bar',
       food_type: 'snack',
-      category: 'unknown',
+      category: 'fridge',
       loading: false,
     },
   ]
@@ -53,7 +53,7 @@ describe('ScanSessionList', () => {
 
     expect(listItems[2]).toHaveTextContent('112233445566')
     expect(listItems[2]).toHaveTextContent('Granola Bar')
-    expect(listItems[2]).toHaveTextContent(/unknown/i)
+    expect(listItems[2]).toHaveTextContent(/fridge/i)
   })
 
   it('US-9-T-4: AC 2 - row with failed lookup (blank name) retains barcode and focuses name field', () => {
