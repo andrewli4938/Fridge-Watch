@@ -49,3 +49,51 @@ def test_US_9_T_1_migrates_existing_food_items_without_data_loss() -> None:
     assert saved_item.barcode is None
 
     engine.dispose()
+
+
+def test_US_1_T_13_AC1_migrates_existing_users_with_nullable_name() -> None:
+    engine = create_engine("sqlite://")
+    old_metadata = MetaData()
+    users = Table(
+        "users",
+        old_metadata,
+        Column("id", Integer, primary_key=True),
+        Column("email", String, nullable=False),
+        Column("password_hash", String, nullable=False),
+    )
+    Table(
+        "food_items",
+        old_metadata,
+        Column("id", Integer, primary_key=True),
+        Column("name", String, nullable=False),
+    )
+    old_metadata.create_all(engine)
+
+    with engine.begin() as connection:
+        connection.execute(
+            users.insert().values(
+                id=1, email="sam@example.com", password_hash="existing-hash"
+            )
+        )
+
+    run_migrations(engine)
+    run_migrations(engine)
+
+    inspector = inspect(engine)
+    user_columns = {
+        column["name"]: column for column in inspector.get_columns("users")
+    }
+    assert "name" in user_columns
+    assert user_columns["name"]["nullable"] is True
+
+    with engine.connect() as connection:
+        saved_user = connection.execute(
+            text("SELECT id, email, password_hash, name FROM users WHERE id = 1")
+        ).one()
+
+    assert saved_user.id == 1
+    assert saved_user.email == "sam@example.com"
+    assert saved_user.password_hash == "existing-hash"
+    assert saved_user.name is None
+
+    engine.dispose()

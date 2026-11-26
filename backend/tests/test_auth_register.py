@@ -122,3 +122,36 @@ def test_US_1_T_9_AC5_only_hash_is_stored_and_returned(client: TestClient) -> No
         assert "password123" not in password_hash
         assert password_hash.startswith("$argon2id$")
     assert hashes[0] != hashes[1]
+
+
+def test_US_1_T_13_AC2_register_stores_trimmed_name(client: TestClient) -> None:
+    response = client.post(
+        "/auth/register",
+        json={"email": "jen@example.com", "password": "password123", "name": "  Jen  "},
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert set(body) == {"id", "email"}
+    assert body["email"] == "jen@example.com"
+    assert users_with_email("jen@example.com")[0].name == "Jen"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"email": "jen@example.com", "password": "password123"},
+        {"email": "jen@example.com", "password": "password123", "name": None},
+        {"email": "jen@example.com", "password": "password123", "name": ""},
+        {"email": "jen@example.com", "password": "password123", "name": "   "},
+    ],
+    ids=["omitted", "null", "empty", "whitespace"],
+)
+def test_US_1_T_13_AC3_register_without_name_stores_none(
+    client: TestClient, payload: dict[str, object]
+) -> None:
+    response = client.post("/auth/register", json=payload)
+
+    assert response.status_code == 201
+    assert set(response.json()) == {"id", "email"}
+    assert users_with_email("jen@example.com")[0].name is None
