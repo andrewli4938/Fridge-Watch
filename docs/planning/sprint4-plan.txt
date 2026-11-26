@@ -1,0 +1,180 @@
+ Sprint 4 Plan:
+
+Goal: A user can open FridgeWatch from one public HTTPS address or their iPhone home screen, sign in with email or Google, and sort food into Fridge, Freezer, or their own categories. They can find more products by barcode, edit items, and override expiration dates, all in a redesigned interface.
+Scope change: after TA feedback that the UI looks basic, we are polishing the existing app for the December 1 release instead of adding shared refrigerators. Release plan stories 4.1 to 4.4 (create, invite, share, and leave a refrigerator) and 2.2 (search, sort, and filter) move to the product backlog. Shared fridges would need a new refrigerator table, since items are stored per user today. Sprint 3's stretch items, 3.3 quick-add list and 3.4 consumed or discarded, stay unscheduled. Rin records all of this in the release plan revision.
+Done when: on the deployed site and in the installed iPhone app, a new user can create an account with a name, sign in, scan and save several items into Fridge, Freezer, or a custom category, edit one and override its date, and sign out.
+User Stories this Covers:
+1.1 Register, Log In, and Log Out (5 pts, G3, carried over from Sprint 1): As a user, I want to create an account and securely log in so that I can access my refrigerator inventory.
+2.1 Edit and Remove Inventory Items (3 pts, G1, carried over from Sprint 2): As a user, I want to edit and remove food items so that my refrigerator inventory accurately reflects the food I currently have.
+3.1 Calculate Effective Expiration Dates (5 pts, G2, carried over from Sprint 3): As a user, I want FridgeWatch to calculate expiration dates based on when food was opened or prepared so that I can better track its expected remaining usable life.
+3.2 Scan Multiple Products (8 pts, G1, carried over from Sprint 3): As a user, I want to scan multiple food products using a camera so that I can add packaged groceries without manually entering each product.
+4.5 Use FridgeWatch Anywhere (5 pts, G1 and G3, new): As a user, I want to open FridgeWatch from a public website or my phone's home screen so that I can check my food from anywhere.
+4.6 Organize Items by Location and Category (5 pts, G1, new): As a user, I want to put food in Fridge, Freezer, or categories I create so that my inventory matches how I store food.
+4.7 Welcome Page and Redesign (5 pts, G1 to G3, new): As a new user, I want a welcome page and a clear, consistent design so that I understand FridgeWatch and find it easy to use.
+Points for the new stories are proposed; confirm them at the next standup. They are numbered after the backlogged 4.1 to 4.4.
+
+Features:
+Shared deployment (4.5): one Supabase Postgres database, the FastAPI backend on Render, and the React frontend on Vercel at a final, stable domain. Everyone tests against it instead of a database on their own laptop.
+Home screen install (4.5): a web app manifest, app and Apple touch icons, and an "Add to Home Screen" hint shown only to iPhone users browsing in Safari.
+Sign-out on close (1.1): the sign-in token lives in sessionStorage, so it survives a refresh but clears when the tab or app closes. The logout button stays, and any 401 returns the user to the welcome page.
+Name at sign-up (1.1): create account asks for a name, and the main page says "Welcome back, [name]". Users with no stored name see "Welcome back!"
+Google sign-in (1.1): a Google button on the sign-in and create-account pages. The name comes from the Google profile.
+Fridge, Freezer, and custom categories (4.6): Unknown is removed, and existing Unknown items move to Fridge. Users can create categories with Fridge or Freezer as the parent.
+USDA fallback (3.2): when Open Food Facts has no match, the backend checks USDA FoodData Central by barcode before leaving the row blank.
+Flashlight toggle (3.2, optional): a scanner button that hides itself if the phone's browser rejects it.
+Edit item (2.1): an edit form for name, food type, category, and dates. The effective date recalculates on save.
+Manual override (3.1): the user sets a date that wins over every calculated rule. Clearing it restores the calculated date.
+Welcome page and redesign (4.7): a welcome page with a short blurb and Sign in and Create account buttons, plus a new theme, logo, and food-type icons across the app.
+How the effective expiration date is decided
+The Sprint 3 rules stay, with one new rule first and the Unknown case removed. The date still comes from the first rule that applies, and we save which rule produced it so the list can show "why".
+Manual override (new): if the user set a date, it is the effective date, shown as "manual". Clearing it falls back to the rules below.
+Freezer items: unchanged. Custom categories whose parent is Freezer follow this rule.
+Earliest of the known dates: unchanged, for Fridge items and custom categories whose parent is Fridge.
+Food type default: unchanged, except the Unknown case goes away. Unknown items already used the fridge default, so moving them to Fridge keeps their dates.
+No date: unchanged.
+All of it still lives in one pure function in backend/expiration.py, with a new unit test for "override wins".
+How the app is deployed
+The app moves off each person's laptop to three hosted pieces behind one domain, so everyone tests against one shared database.
+Database: PostgreSQL on Supabase. Migrations run here after a pg_dump backup. Free projects pause after a week without activity; resume from the dashboard, and the data is kept.
+Backend: FastAPI on Render. Its environment variables hold DATABASE_URL (Supabase's pooler connection string), USDA_API_KEY, the Google sign-in credentials, and the token secret. Free services sleep after 15 minutes idle and take about a minute to wake, so open the site before a demo.
+Frontend: React on Vercel at the final domain. Vercel forwards /api/* to Render, so the browser sees one site, which avoids CORS setup and Safari blocking sign-in. The Google client ID also goes here for the button.
+A push to main redeploys both hosts, and Rin and Jen are owners on all three services. The domain never changes after anyone installs the app, because home screen icons are tied to it.
+Technologies:
+Languages: TypeScript, Python
+Frontend Framework: React
+Backend Framework: FastAPI REST API
+Storage/Database: PostgreSQL on Supabase
+Hosting: Vercel (frontend), Render (backend)
+Shadcn
+Outside services: Open Food Facts, USDA FoodData Central, Google sign-in
+Links:
+Repo: https://github.com/andrewli4938/Fridge-Watch
+Scrum board: https://github.com/users/andrewli4938/projects/1/views/1
+Latest release plan: Release Plan (revision 4)
+Deployed site: add the final URL once deployment is done
+Read CONTRACT.md in repo
+Work split:
+
+#
+Name
+Job
+1
+Rin
+Deployment by Mon Nov 23: Supabase database, Render backend, Vercel frontend, the /api proxy, the final domain, and a placeholder welcome page at /. Session handling by Mon Nov 23 (can slip to Fri Nov 27): sign-in clears when the page or app closes, and a 401 returns to the welcome page. Integration checklist by Tue Nov 24: the others run it, and Rin turns the results into a fix list with an owner on every item. Home screen install test on the final URL, and the flashlight toggle (optional), by Fri Nov 27. Release plan revision by Sun Nov 29.
+2
+Jen
+name column plus the register and current-user endpoints, as a small separate pull request, by Wed Nov 25. Remove Unknown, with a migration for existing items, by Wed Nov 25. User-created categories with a Fridge or Freezer parent (Medium) by Thur Nov 26. USDA fallback lookup and API key (Medium) by Thur Nov 26. Reviews and merges on Wed Nov 25 while Rin is out, and reviews any change to expiration.py.
+3
+Andrew
+Name field on create account, sign-in and sign-out page edits, and logout button placement by Thurs Nov 26. Google sign-in, button and POST /auth/google backend (Medium, cut first), by Thur Nov 26. If Google sign-in is cut, takes over edit item and override from #4.
+4
+Donovan
+Welcome page and "Welcome back, [name]" by Wed Nov 25. Edit item and manual override by Fri Nov 27: the edit form, the expiration_override_date migration (after #2's category migration merges), the PATCH /items/{id} changes, and an "override wins" unit test. Unowned bugs from the fix list from Tue Nov 24 onward. README structure and final assembly by Mon Nov 30.
+5
+Israel
+Theme by Tue Nov 24: colors, fonts, and corner radius in the shadcn variables. PWA manifest, app icons, and the "Add to Home Screen" hint by Wed Nov 25. UI polish across screens by Fri Nov 27. Logo and food-type icons (Medium), replacing the placeholders, by Fri Nov 27.
+
+
+What is updated in CONTRACT.md this sprint
+Field
+Stored in DB?
+In API response?
+name (users)
+yes (new, nullable)
+yes, from the current-user endpoint
+password_hash (users)
+yes (now nullable for Google-only accounts)
+no (internal)
+category (location)
+yes (Fridge or Freezer only)
+yes
+category_id
+yes (new, nullable)
+yes
+expiration_override_date
+yes (new, nullable)
+yes
+effective_expiration_date
+no (derived; override wins)
+yes
+
+ENDPOINTS THAT CHANGE THIS SPRINT/NEW:
+Method
+Path
+Request
+Response
+POST
+/register
+existing fields, plus name
+unchanged
+GET
+/me (current user)
+none
+id, email, name
+POST
+/auth/google (new)
+Google ID token
+the same token as email sign-in; creates the user by email if new, with the name from Google
+GET
+/products/{barcode}
+none
+unchanged; checks USDA before returning 404
+GET
+/categories (new)
+none
+list of the user's custom categories
+POST
+/categories (new)
+name, parent (Fridge or Freezer)
+created category
+DELETE
+/categories/{id} (new)
+none
+success; its items move to the parent with category_id cleared
+POST
+/items, /items/batch
+existing fields, plus optional category_id; Unknown rejected
+created items
+PATCH
+/items/{id}
+also name, food_type, category, category_id, printed_expiration_date, shelf_life_days, expiration_override_date (null clears it)
+updated item, with its date recalculated
+
+DATABASE:
+Table
+Change
+users
+add name (nullable); password_hash becomes nullable
+food_items
+Unknown rows become Fridge; add category_id and expiration_override_date (both nullable)
+categories (new)
+id, user_id, name (1 to 30 characters, unique per user), parent (Fridge or Freezer), created_at
+products
+also caches USDA results
+
+
+
+Dependencies
+Deployment first (Rin): everyone tests against the deployed site and one shared database. Nothing new merges until the integration gate passes.
+Integration gate (Rin, Tue Nov 24): Rin writes the checklist (scan, review, save, list, and expiration, on iPhone Safari and Android Chrome). The others run it and log problems in one shared list.
+Name field first (Jen): a small separate pull request, so it lands before deployment and doesn't collide with the category migration. Andrew and Donovan build against a nullable name.
+Migrations in order: name, then categories and Unknown removal, then the override. Donovan rebases after Jen's category migration merges.
+Same token for both sign-ins: Google sign-in returns the same token as email sign-in and saves it through the same frontend function, so Rin's session change covers both.
+Theme first (Israel, Tue Nov 24): it lives only in the global style and shadcn variable files, so other screens pick it up without file conflicts.
+Fixed asset filenames: code ships with placeholders and picks up Israel's files later with no code change: logo.svg, icon-192.png, icon-512.png, apple-touch-icon-180.png, icon-fridge.svg, icon-freezer.svg, and icon-<food_type>.svg for each food type. Custom categories show their parent's icon.
+Google button behind a flag: it stays hidden until Andrew's backend merges.
+Placeholder welcome page: Rin's placeholder at / ships until Donovan's page merges. If there's no pull request by Wed Nov 25, Israel applies the theme to the placeholder.
+Shared frontend files: each person keeps to their own files. Andrew owns the sign-in and create-account pages, Donovan owns the welcome page, and Israel restyles through the theme and shared components.
+Rin is out Wed Nov 25: Jen reviews and merges that day.
+Final domain before installs: the install test and any team installs happen only on the final URL.
+Deadlines: Mon Nov 23, deployment done. Tue Nov 24, integration gate passed. Wed Nov 25, risky items merged. Thu Nov 26, Thanksgiving. Fri Nov 27, remaining features merged. Sat Nov 28, feature freeze, and anything not working is cut. Sun Nov 29 to Mon Nov 30, bug fixes, README, and a phone check. Tue Dec 1, release.
+Risks and fallbacks
+Deployment runs long: deploy Supabase, then the backend, the frontend, and the /api proxy, checking each step. If the site isn't working end to end by 
+,Camera or sign-in fails in the installed iPhone app: the install test catches it. Manual barcode entry still works, and users can fall back to Safari.
+iPhone rejects the flashlight: the button hides itself, and nothing depends on it.
+USDA has no match or hits its limit: the review row stays blank for the user to type, as in Sprint 3. A registered key allows 1,000 requests an hour.
+Google sign-in setup runs long: it needs a consent screen and a redirect matching the final domain. It's first to cut, since email sign-in meets the release plan.
+A migration damages data: take a pg_dump backup before each migration.
+Render sleeps or Supabase pauses: open the site before any demo, and resume a paused database from the Supabase dashboard.
+UI work is late: the placeholder welcome page and icons ship.
+Running out of time: the flashlight toggle is optional and drops first. Then cut in this order at the Sat Nov 28 freeze: Google sign-in, then user-created categories (keep Fridge and Freezer), then logo and icons (keep the placeholders).
