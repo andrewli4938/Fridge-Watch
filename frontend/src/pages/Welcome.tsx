@@ -61,8 +61,6 @@ export function Welcome({ onSignIn, onCreateAccount }: WelcomeProps) {
             <div className="welcome-fridge-interior">
               <span className="welcome-shelf" />
               <span className="welcome-shelf" />
-              <span className="welcome-food welcome-food-left" />
-              <span className="welcome-food welcome-food-right" />
             </div>
             <div className="welcome-light" />
             <div className="welcome-mist">
