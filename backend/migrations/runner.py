@@ -13,6 +13,7 @@ from sqlalchemy import (
 from sqlalchemy.engine import Connection, Engine
 
 MIGRATION_VERSION = "0001_add_product_barcode_schema"
+USER_NAME_MIGRATION_VERSION = "0002_add_user_name"
 REMOVE_UNKNOWN_MIGRATION_VERSION = "0003_remove_unknown_category"
 
 _migration_metadata = MetaData()
@@ -57,6 +58,28 @@ def _apply_product_barcode_migration(
     )
 
 
+def _apply_user_name_migration(
+    connection: Connection, applied_versions: set[str]
+) -> None:
+    """Add nullable name column to existing users table."""
+    if USER_NAME_MIGRATION_VERSION in applied_versions:
+        return
+
+    inspector = inspect(connection)
+    if not inspector.has_table("users"):
+        return
+
+    existing_columns = {
+        column["name"] for column in inspector.get_columns("users")
+    }
+    if "name" not in existing_columns:
+        connection.execute(text("ALTER TABLE users ADD COLUMN name VARCHAR"))
+
+    connection.execute(
+        _schema_migrations.insert().values(version=USER_NAME_MIGRATION_VERSION)
+    )
+
+
 def _apply_remove_unknown_category_migration(
     connection: Connection, applied_versions: set[str]
 ) -> None:
@@ -89,4 +112,5 @@ def run_migrations(engine: Engine) -> None:
             connection.execute(select(_schema_migrations.c.version)).scalars()
         )
         _apply_product_barcode_migration(connection, applied_versions)
+        _apply_user_name_migration(connection, applied_versions)
         _apply_remove_unknown_category_migration(connection, applied_versions)

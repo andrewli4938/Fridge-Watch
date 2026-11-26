@@ -10,6 +10,7 @@ from backend.auth import (
     DUMMY_PASSWORD_HASH,
     DUPLICATE_EMAIL_MESSAGE,
     INCORRECT_LOGIN_MESSAGE,
+    NOT_AUTHENTICATED_MESSAGE,
     create_access_token,
     get_current_user_id,
     hash_password,
@@ -73,11 +74,18 @@ class ProductResponse(BaseModel):
 class RegisterRequest(BaseModel):
     email: str
     password: str
+    name: str | None = None
 
 
 class RegisterResponse(BaseModel):
     id: int
     email: str
+
+
+class MeResponse(BaseModel):
+    id: int
+    email: str
+    name: str | None
 
 
 class LoginRequest(BaseModel):
@@ -145,6 +153,14 @@ def _find_user_by_email(db: Session, email: str) -> User | None:
     return db.query(User).filter(User.email == email).first()
 
 
+def _normalize_name(name: str | None) -> str | None:
+    """Trim a provided display name, returning None when omitted or blank."""
+    if name is None:
+        return None
+    trimmed = name.strip()
+    return trimmed or None
+
+
 @app.post("/auth/register", response_model=RegisterResponse, status_code=201)
 def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> RegisterResponse:
     email = normalize_email(payload.email)
@@ -156,7 +172,11 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> Registe
     if _find_user_by_email(db, email):
         raise HTTPException(status_code=409, detail=DUPLICATE_EMAIL_MESSAGE)
 
-    user = User(email=email, password_hash=hash_password(payload.password))
+    user = User(
+        email=email,
+        name=_normalize_name(payload.name),
+        password_hash=hash_password(payload.password),
+    )
     db.add(user)
     try:
         db.commit()
@@ -166,6 +186,22 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> Registe
         raise HTTPException(status_code=409, detail=DUPLICATE_EMAIL_MESSAGE)
     db.refresh(user)
     return RegisterResponse(id=user.id, email=user.email)
+
+
+@app.get("/me", response_model=MeResponse)
+def get_me(
+    user_id: int = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+) -> MeResponse:
+    """Return the signed-in user's id, email, and optional name."""
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=NOT_AUTHENTICATED_MESSAGE,
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return MeResponse(id=user.id, email=user.email, name=user.name)
 
 
 @app.post("/auth/login", response_model=LoginResponse)
