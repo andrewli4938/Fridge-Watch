@@ -2,7 +2,7 @@
 id: US-9-T-1
 story: US-9
 sprint: 3
-assignee: Riz
+assignee: israel
 estimate_hours: 8
 ---
 
@@ -10,6 +10,7 @@ estimate_hours: 8
 
 ## Description
 Serves US-9 (Scan multiple products). Updates the backend database schema for barcode product data, adds `GET /products/{barcode}` with Open Food Facts lookup and database caching, and adds `POST /items/batch` to save multiple scanned items. Out of scope: barcode scanning UI and the item review screen.
+Update the database schema to add nullable food_type and barcode columns to food_items, preserving existing rows, and create the products cache table with barcode, name, brand, food_type, and fetched_at. Quantity is request-only for POST /items/batch and is not stored in the database.
 
 ## Specs
 - Database schema follows `docs/api-contract.md`:
