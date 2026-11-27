@@ -52,6 +52,9 @@ function deferredResponse() {
   return { promise, resolve }
 }
 async function signIn() {
+  if (!screen.queryByLabelText('Email')) {
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+  }
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'demo@example.com' } })
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'demo' } })
   fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
@@ -237,7 +240,7 @@ describe('App registration flow (US-1-T-9)', () => {
     } as unknown as Response)
 
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Create an account' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'Sam@Example.com' } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password123' } })
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
@@ -267,7 +270,7 @@ describe('App registration flow (US-1-T-9)', () => {
     ) as unknown as Response)
 
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Create an account' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'sam@example.com' } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password123' } })
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
@@ -322,6 +325,9 @@ describe('App sign-in (US-1-T-10)', () => {
   }
 
   function signIn(email = 'sam@example.com', password = 'password123') {
+    if (!screen.queryByLabelText('Email')) {
+      fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    }
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: email } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: password } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
@@ -552,6 +558,7 @@ describe('App token checks (US-1-T-11)', () => {
     fetchMock.mockResolvedValueOnce(refused())
     render(<App />)
 
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'demo@example.com' } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'demo' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
@@ -598,6 +605,7 @@ describe('App token checks (US-1-T-11)', () => {
     fetchMock.mockResolvedValueOnce(reply({ access_token: 'def', token_type: 'bearer' }))
     fetchMock.mockResolvedValueOnce(reply([milk]))
     render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'demo@example.com' } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'demo' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
@@ -797,6 +805,52 @@ describe('App staying signed in (US-1-T-12)', () => {
   })
 })
 
+describe('App welcome navigation (US-16-T-1)', () => {
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', 'http://api.test')
+    vi.stubGlobal('fetch', fetchMock)
+    fetchMock.mockReset()
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  it('US-16-T-1 AC1 opens signed-out on welcome without requesting inventory', () => {
+    render(<App />)
+
+    expect(screen.getByRole('heading', { name: 'Know what’s fresh. Use what you have.' })).toBeVisible()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('US-16-T-1 AC2 opens the existing sign-in and create-account screens', () => {
+    const { unmount } = render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+
+    unmount()
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
+    expect(screen.getByRole('heading', { name: 'Create your account' })).toBeVisible()
+  })
+
+  it('US-16-T-1 AC3 skips welcome when a saved token opens the inventory', () => {
+    localStorage.setItem('fridgewatch.accessToken', 'saved')
+    fetchMock.mockReturnValueOnce(deferredResponse().promise)
+
+    render(<App />)
+
+    expect(screen.getByRole('heading', { name: 'My refrigerator' })).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Know what’s fresh. Use what you have.' })).not.toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith('http://api.test/items', expect.objectContaining({
+      headers: { Authorization: 'Bearer saved' },
+    }))
+  })
+})
+
 describe('food entry navigation', () => {
   const savedItem = {
     id: 10, name: 'Existing milk', category: 'fridge', food_type: 'dairy', barcode: null,
@@ -818,6 +872,7 @@ describe('food entry navigation', () => {
     vi.resetModules()
     const { App } = await import('@/App')
     render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'demo@example.com' } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password123' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))

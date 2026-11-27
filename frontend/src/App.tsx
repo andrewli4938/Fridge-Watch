@@ -8,6 +8,7 @@ import { Login } from '@/pages/Login'
 import { Register } from '@/pages/Register'
 import { ReviewPage } from '@/pages/ReviewPage'
 import { ScannerPage, type HandoffRow } from '@/pages/ScannerPage'
+import { Welcome } from '@/pages/Welcome'
 import { Button } from '@/components/ui/Button'
 import { UnauthorizedError, createItem, createItemsBatch, fetchItems, loginUser, registerUser } from '@/api'
 import { previewItems } from '@/data/previewItems'
@@ -25,7 +26,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null)
   const [requestNumber, setRequestNumber] = useState(0)
   // Which logged-out screen to show, and what to carry back to login after registering.
-  const [view, setView] = useState<'login' | 'register'>('login')
+  const [view, setView] = useState<'welcome' | 'login' | 'register'>('welcome')
   const [notice, setNotice] = useState<string | null>(null)
   const [prefillEmail, setPrefillEmail] = useState('')
   // Which signed-in screen to show, and the rows the scanner handed to the review screen.
@@ -85,6 +86,15 @@ export function App() {
           setView('login')
         }}
         onBackToLogin={() => setView('login')}
+      />
+    )
+  }
+
+  if (!isLoggedIn && view === 'welcome') {
+    return (
+      <Welcome
+        onSignIn={() => setView('login')}
+        onCreateAccount={() => setView('register')}
       />
     )
   }

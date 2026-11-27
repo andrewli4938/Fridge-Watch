@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 112" role="img" aria-labelledby="title">
+  <title id="title">FridgeWatch logo placeholder</title>
+  <rect x="1" y="1" width="178" height="110" rx="16" fill="#f1f5f3" stroke="#64786e" stroke-width="2" stroke-dasharray="6 5"/>
+  <path d="M82 22h16v16H82zM86 26l8 8m0-8-8 8" fill="none" stroke="#64786e" stroke-width="1.5"/>
+  <g fill="#3d5147" font-family="system-ui, sans-serif" text-anchor="middle" font-weight="600">
+    <text x="90" y="65" font-size="18" letter-spacing="3">LOGO</text>
+    <text x="90" y="87" font-size="10" letter-spacing="2">PLACEHOLDER</text>
+  </g>
+</svg>
