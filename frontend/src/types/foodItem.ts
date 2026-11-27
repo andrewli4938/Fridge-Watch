@@ -1,5 +1,5 @@
 export type FoodStatus = 'fresh' | 'expiring_soon' | 'expired' | 'unknown'
-export type FoodCategory = 'fridge' | 'freezer' | 'unknown'
+export type FoodCategory = 'fridge' | 'freezer'
 
 export interface FoodItem {
   id: number

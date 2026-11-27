@@ -80,7 +80,7 @@ function isFoodItem(value: unknown): value is FoodItem {
   if (value === null || typeof value !== 'object') return false
   const item = value as Record<string, unknown>
   return typeof item.id === 'number' && typeof item.name === 'string' &&
-    ['fridge', 'freezer', 'unknown'].includes(String(item.category)) &&
+    ['fridge', 'freezer'].includes(String(item.category)) &&
     ['fresh', 'expiring_soon', 'expired', 'unknown'].includes(String(item.status)) &&
     (item.printed_expiration_date === null || typeof item.printed_expiration_date === 'string') &&
     (item.opened_date === null || typeof item.opened_date === 'string') &&

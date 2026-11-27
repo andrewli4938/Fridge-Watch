@@ -4,9 +4,9 @@ import { ChevronDown } from 'lucide-react'
 import { InventoryRow } from '@/components/InventoryRow'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import type { FoodItem } from '@/types/foodItem'
+import type { FoodCategory, FoodItem } from '@/types/foodItem'
 
-export type FoodCategory = 'fridge' | 'freezer' | 'unknown'
+export type { FoodCategory }
 
 export interface CategorySectionProps {
   categoryKey: FoodCategory

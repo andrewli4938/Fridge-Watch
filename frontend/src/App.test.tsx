@@ -37,7 +37,7 @@ const milk: FoodItem = {
   id: 1, name: 'Milk', category: 'fridge', printed_expiration_date: '2026-12-01',
   opened_date: null, shelf_life_days: 3, effective_expiration_date: '2026-12-01', status: 'fresh',
 }
-const soup: FoodItem = { ...milk, id: 2, name: 'Soup', category: 'unknown' }
+const soup: FoodItem = { ...milk, id: 2, name: 'Soup', category: 'fridge' }
 const peas: FoodItem = { ...milk, id: 3, name: 'Peas', category: 'freezer' }
 const opened: FoodItem = {
   ...milk, opened_date: '2026-11-18', effective_expiration_date: '2026-11-21', status: 'expiring_soon',
@@ -851,12 +851,12 @@ describe('food entry navigation', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
-  it('US-9-T-7 AC2 opens manual entry with Unknown storage and cancels without saving', async () => {
+  it('US-9-T-7 AC2 opens manual entry with Fridge storage and cancels without saving', async () => {
     await openInventory()
     enterManually()
     const storage = screen.getByLabelText('Storage location')
-    expect(storage).toHaveValue('unknown')
-    expect(within(storage).getAllByRole('option').map((option) => option.textContent)).toEqual(['Unknown', 'Fridge', 'Freezer'])
+    expect(storage).toHaveValue('fridge')
+    expect(within(storage).getAllByRole('option').map((option) => option.textContent)).toEqual(['Fridge', 'Freezer'])
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledTimes(2)
@@ -968,6 +968,38 @@ describe('food entry navigation', () => {
     expect(screen.getByRole('button', { name: 'Existing milk' })).toBeVisible()
     expect(fetchMock.mock.calls[3][0]).toBe('http://api.test/items/batch')
     expect(fetchMock.mock.calls[3][1]?.headers).toMatchObject({ Authorization: 'Bearer abc' })
+  })
+
+  it('US-15-T-1 AC4 renders only Fridge and Freezer sections while keeping Unknown status badge', async () => {
+    vi.stubEnv('VITE_API_URL', 'http://api.test')
+    vi.stubGlobal('fetch', fetchMock)
+    fetchMock.mockResolvedValueOnce(reply({ access_token: 'abc', token_type: 'bearer' }))
+    fetchMock.mockResolvedValueOnce(reply([
+      { ...savedItem, effective_expiration_date: null, status: 'unknown' },
+      { ...savedItem, id: 2, name: 'Peas', category: 'freezer' },
+    ]))
+    vi.resetModules()
+    const { App } = await import('@/App')
+    render(<App />)
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'demo@example.com' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password123' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await screen.findByRole('button', { name: 'Existing milk' })
+
+    expect(screen.getByRole('button', { name: 'Toggle Fridge category' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Toggle Freezer category' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Toggle Unknown category' })).not.toBeInTheDocument()
+    const row = screen.getByRole('button', { name: 'Existing milk' }).closest('tr')!
+    expect(within(row).getByText('No date')).toBeVisible()
+    expect(within(row).getByText('Unknown')).toBeVisible()
+  })
+
+  it('US-15-T-1 AC5 manual AddFoodDialog defaults to fridge and omits Unknown', async () => {
+    await openInventory()
+    enterManually()
+    const storage = screen.getByLabelText('Storage location') as HTMLSelectElement
+    expect(storage).toHaveValue('fridge')
+    expect(Array.from(storage.options).map((option) => option.value)).toEqual(['fridge', 'freezer'])
   })
 
 })
