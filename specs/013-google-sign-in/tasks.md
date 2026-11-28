@@ -24,9 +24,9 @@ description: "Task list for US-1-T-15: sign in with Google"
 
 ## Phase 1: Setup
 
-- [ ] T001 Confirm the branch is `task/US-1-T-15`, branched from up-to-date `main`, and that its first commit is `docs/tasks/sprint-4/US-1-T-15.md` alone, tagged `US-1-T-15-base`. Then run `pytest backend/tests -q` and `npx vitest run` (in `frontend/`) and note the failures already there before any change.
-- [ ] T002 Add `google-auth` and `requests` to `backend/requirements.txt`, each on its own line after `PyJWT`, with the comment `# Google sign-in (US-1-T-15): verify ID tokens; needs team approval`. Install with `uv pip install -r backend/requirements.txt`. This is a new dependency that needs team approval in PR review (research R1).
-- [ ] T003 [P] Document the config.
+- [X] T001 Confirm the branch is `task/US-1-T-15`, branched from up-to-date `main`, and that its first commit is `docs/tasks/sprint-4/US-1-T-15.md` alone, tagged `US-1-T-15-base`. Then run `pytest backend/tests -q` and `npx vitest run` (in `frontend/`) and note the failures already there before any change.
+- [X] T002 Add `google-auth` and `requests` to `backend/requirements.txt`, each on its own line after `PyJWT`, with the comment `# Google sign-in (US-1-T-15): verify ID tokens; needs team approval`. Install with `uv pip install -r backend/requirements.txt`. This is a new dependency that needs team approval in PR review (research R1).
+- [X] T003 [P] Document the config.
   - Add `GOOGLE_CLIENT_ID=` with a comment to `backend/.env.example`. Create the file if it doesn't exist, without copying any real secret from `backend/.env`.
   - Add `VITE_GOOGLE_CLIENT_ID=` with the comment `# Empty hides the Google button (US-1-T-15 flag)` to `frontend/.env.example`.
 
@@ -36,17 +36,17 @@ description: "Task list for US-1-T-15: sign in with Google"
 
 **Purpose**: Accounts can exist without a password, and the contract describes the endpoint.
 
-- [ ] T004 [P] In `backend/tests/test_database_migrations.py`, add `test_US_1_T_15_password_hash_migration_is_recorded_once_and_keeps_rows`.
+- [X] T004 [P] In `backend/tests/test_database_migrations.py`, add `test_US_1_T_15_password_hash_migration_is_recorded_once_and_keeps_rows`.
   - On a `sqlite://` engine with an old `users` table (`password_hash` `NOT NULL`) and one row, run `run_migrations(engine)` twice.
   - Assert that `schema_migrations` contains `0004_password_hash_nullable` exactly once and the row is unchanged. SQLite has no `ALTER`, per research R4.
-- [ ] T005 [P] In `backend/tests/test_database_migrations.py`, add `test_US_1_T_15_new_databases_allow_a_null_password_hash`. Run `Base.metadata.create_all` on a fresh `sqlite://` engine and assert that inspecting `users.password_hash` gives `nullable` True.
-- [ ] T006 In `backend/models.py`, change `password_hash = Column(String, nullable=False)` to `password_hash = Column(String, nullable=True)`, with a comment that `NULL` means a Google-only account.
-- [ ] T007 In `backend/migrations/runner.py`:
+- [X] T005 [P] In `backend/tests/test_database_migrations.py`, add `test_US_1_T_15_new_databases_allow_a_null_password_hash`. Run `Base.metadata.create_all` on a fresh `sqlite://` engine and assert that inspecting `users.password_hash` gives `nullable` True.
+- [X] T006 In `backend/models.py`, change `password_hash = Column(String, nullable=False)` to `password_hash = Column(String, nullable=True)`, with a comment that `NULL` means a Google-only account.
+- [X] T007 In `backend/migrations/runner.py`:
   - Add `PASSWORD_OPTIONAL_MIGRATION_VERSION = "0004_password_hash_nullable"` and `_apply_password_optional_migration(connection, applied_versions)`. If the version is already applied, return. If `users` exists and `connection.dialect.name == "postgresql"`, execute `ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL`. Always insert the version.
   - Add a comment explaining that SQLite is skipped by design (research R4).
   - Call it last in `run_migrations`.
-- [ ] T008 In `docs/api-contract.md`, replace the `### POST /auth/google` section with the text in `specs/013-google-sign-in/contracts/auth-google.md` ("POST /auth/google" table and request body). Also update the endpoint-table row's request cell to `` `credential` (Google ID token) ``. Leave everything else in the contract unchanged.
-- [ ] T009 Run `pytest backend/tests -q`. T004 and T005 should pass, with no new failures.
+- [X] T008 In `docs/api-contract.md`, replace the `### POST /auth/google` section with the text in `specs/013-google-sign-in/contracts/auth-google.md` ("POST /auth/google" table and request body). Also update the endpoint-table row's request cell to `` `credential` (Google ID token) ``. Leave everything else in the contract unchanged.
+- [X] T009 Run `pytest backend/tests -q`. T004 and T005 should pass, with no new failures.
 
 **Checkpoint**: The schema allows Google-only accounts, and the contract is complete.
 

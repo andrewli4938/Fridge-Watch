@@ -15,6 +15,7 @@ from sqlalchemy.engine import Connection, Engine
 MIGRATION_VERSION = "0001_add_product_barcode_schema"
 USER_NAME_MIGRATION_VERSION = "0002_add_user_name"
 REMOVE_UNKNOWN_MIGRATION_VERSION = "0003_remove_unknown_category"
+PASSWORD_OPTIONAL_MIGRATION_VERSION = "0004_password_hash_nullable"
 
 _migration_metadata = MetaData()
 _schema_migrations = Table(
@@ -104,6 +105,26 @@ def _apply_remove_unknown_category_migration(
     )
 
 
+def _apply_password_optional_migration(
+    connection: Connection, applied_versions: set[str]
+) -> None:
+    """Let users.password_hash be NULL, for Google-only accounts (US-1-T-15).
+
+    Only PostgreSQL (the shared Supabase database) is altered. SQLite cannot drop NOT NULL
+    without rebuilding the table, so an existing local SQLite database keeps it; new databases
+    are created nullable from the model. The ALTER changes no rows.
+    """
+    if PASSWORD_OPTIONAL_MIGRATION_VERSION in applied_versions:
+        return
+
+    if connection.dialect.name == "postgresql" and inspect(connection).has_table("users"):
+        connection.execute(text("ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL"))
+
+    connection.execute(
+        _schema_migrations.insert().values(version=PASSWORD_OPTIONAL_MIGRATION_VERSION)
+    )
+
+
 def run_migrations(engine: Engine) -> None:
     """Apply pending versioned schema updates once."""
     with engine.begin() as connection:
@@ -114,3 +135,4 @@ def run_migrations(engine: Engine) -> None:
         _apply_product_barcode_migration(connection, applied_versions)
         _apply_user_name_migration(connection, applied_versions)
         _apply_remove_unknown_category_migration(connection, applied_versions)
+        _apply_password_optional_migration(connection, applied_versions)
