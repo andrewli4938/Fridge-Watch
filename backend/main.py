@@ -218,6 +218,10 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> LoginResponse
         # Still check a password, so an unknown email answers as slowly as a wrong password.
         verify_password(payload.password, DUMMY_PASSWORD_HASH)
         raise HTTPException(status_code=401, detail=INCORRECT_LOGIN_MESSAGE)
+    if user.password_hash is None:
+        # A Google-only account has no password; answer exactly like an unknown email (US-1-T-15).
+        verify_password(payload.password, DUMMY_PASSWORD_HASH)
+        raise HTTPException(status_code=401, detail=INCORRECT_LOGIN_MESSAGE)
     if not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=401, detail=INCORRECT_LOGIN_MESSAGE)
     return LoginResponse(access_token=create_access_token(user.id), token_type="bearer")
@@ -242,6 +246,11 @@ def google_sign_in(payload: GoogleSignInRequest, db: Session = Depends(get_db)) 
             # Another first sign-in for this email won the race; use the account it created.
             db.rollback()
             user = _find_user_by_email(db, email)
+    elif user.name is None:
+        # An existing account keeps its own name; Google only fills in a missing one.
+        # Its password_hash is never touched, so password sign-in keeps working.
+        user.name = _normalize_name(claims.get("name"))
+        db.commit()
     return LoginResponse(access_token=create_access_token(user.id), token_type="bearer")
 
 

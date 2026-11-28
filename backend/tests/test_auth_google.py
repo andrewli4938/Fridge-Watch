@@ -139,3 +139,51 @@ def test_US_1_T_15_AC2_refuses_when_google_is_not_configured(
     assert response.status_code == 401
     assert response.json() == REFUSED
     assert users() == []
+
+
+def google_user_id(client: TestClient) -> int:
+    response = client.post("/auth/google", json={"credential": "google-token"})
+    assert response.status_code == 200
+    return read_access_token(response.json()["access_token"])
+
+
+def test_US_1_T_15_AC3_second_google_sign_in_reaches_the_same_account(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_google(monkeypatch, SAM)
+
+    first = google_user_id(client)
+    second = google_user_id(client)
+
+    assert first == second
+    assert len(users()) == 1
+
+
+def test_US_1_T_15_AC4_google_reaches_an_existing_password_account_and_keeps_its_name(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    registered = client.post(
+        "/auth/register", json={"email": "sam@gmail.com", "password": "password123", "name": "Samuel"}
+    ).json()
+    [before] = users()
+    fake_google(monkeypatch, {"email": "SAM@gmail.com", "email_verified": True, "name": "Sam"})
+
+    assert google_user_id(client) == registered["id"]
+
+    [after] = users()
+    assert after.name == "Samuel"
+    assert after.password_hash == before.password_hash
+    login = client.post("/auth/login", json={"email": "sam@gmail.com", "password": "password123"})
+    assert login.status_code == 200
+
+
+def test_US_1_T_15_AC4_google_fills_in_a_missing_name(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client.post("/auth/register", json={"email": "sam@gmail.com", "password": "password123"})
+    fake_google(monkeypatch, {"email": "sam@gmail.com", "email_verified": True, "name": "Sam"})
+
+    google_user_id(client)
+
+    [user] = users()
+    assert user.name == "Sam"

@@ -127,17 +127,17 @@ description: "Task list for US-1-T-15: sign in with Google"
 
 ### Tests (write first, see them fail)
 
-- [ ] T022 [P] [US2] In `backend/tests/test_auth_google.py`, add these tests:
+- [X] T022 [P] [US2] In `backend/tests/test_auth_google.py`, add these tests:
   - (a) `test_US_1_T_15_second_google_sign_in_reaches_the_same_account`. Two posts give tokens for the same user id, and the `users` count is 1.
   - (b) `test_US_1_T_15_google_reaches_an_existing_password_account_and_keeps_its_name`. Register `sam@gmail.com`, password `password123`, name `Samuel`. Google claims for `SAM@gmail.com` with name `Sam` reach the same id. The name stays `Samuel`, `password_hash` is unchanged, and password login still works.
   - (c) `test_US_1_T_15_google_fills_in_a_missing_name`. Register without a name. Google with name `Sam` sets the name to `Sam`.
-- [ ] T023 [P] [US2] In `backend/tests/test_auth_login.py`, add `test_US_1_T_15_google_only_account_cannot_use_password_login`. Insert `User(email="g@gmail.com", password_hash=None)` through `TestingSessionLocal`. `login(client, "g@gmail.com", "anything123")` returns `401` with `{"detail": "Incorrect email or password."}`, not a 500.
+- [X] T023 [P] [US2] In `backend/tests/test_auth_login.py`, add `test_US_1_T_15_google_only_account_cannot_use_password_login`. Insert `User(email="g@gmail.com", password_hash=None)` through `TestingSessionLocal`. `login(client, "g@gmail.com", "anything123")` returns `401` with `{"detail": "Incorrect email or password."}`, not a 500.
 
 ### Implementation
 
-- [ ] T024 [US2] In `backend/main.py` `POST /auth/google`, when `user` exists and `user.name is None`, set `user.name = _normalize_name(claims.get("name"))` and commit. Never change an existing `password_hash` (data-model rules).
-- [ ] T025 [US2] In `backend/main.py` `login`, after the unknown-email branch, add: `if user.password_hash is None:` run `verify_password(payload.password, DUMMY_PASSWORD_HASH)` and raise `HTTPException(401, INCORRECT_LOGIN_MESSAGE)`. Add a comment that a Google-only account answers like an unknown email (research R5).
-- [ ] T026 [US2] Run `pytest backend/tests -v -k "US_1_T_15 or US_1_T_10 or US_1_T_9"`. T022 and T023 should pass, along with the existing login and register tests.
+- [X] T024 [US2] In `backend/main.py` `POST /auth/google`, when `user` exists and `user.name is None`, set `user.name = _normalize_name(claims.get("name"))` and commit. Never change an existing `password_hash` (data-model rules).
+- [X] T025 [US2] In `backend/main.py` `login`, after the unknown-email branch, add: `if user.password_hash is None:` run `verify_password(payload.password, DUMMY_PASSWORD_HASH)` and raise `HTTPException(401, INCORRECT_LOGIN_MESSAGE)`. Add a comment that a Google-only account answers like an unknown email (research R5).
+- [X] T026 [US2] Run `pytest backend/tests -v -k "US_1_T_15 or US_1_T_10 or US_1_T_9"`. T022 and T023 should pass, along with the existing login and register tests.
 
 **Checkpoint**: Repeat and mixed sign-ins land in one account.
 

@@ -104,3 +104,17 @@ def test_US_1_T_10_AC5_unknown_email_is_401_same_body(client: TestClient) -> Non
 
     assert unknown_email.status_code == wrong_password.status_code == 401
     assert unknown_email.json() == wrong_password.json() == INCORRECT_LOGIN
+
+
+def test_US_1_T_15_AC5_google_only_account_cannot_use_password_login(client: TestClient) -> None:
+    from backend.models import User
+
+    with TestingSessionLocal() as db:
+        db.add(User(email="g@gmail.com", password_hash=None))
+        db.commit()
+
+    response = login(client, "g@gmail.com", "anything123")
+
+    # Answers like an unknown email, not a 500 from checking a password against nothing.
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Incorrect email or password."}
