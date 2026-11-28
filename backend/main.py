@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from backend.auth import (
     DUMMY_PASSWORD_HASH,
     DUPLICATE_EMAIL_MESSAGE,
+    GOOGLE_SIGN_IN_FAILED_MESSAGE,
     INCORRECT_LOGIN_MESSAGE,
     NOT_AUTHENTICATED_MESSAGE,
     create_access_token,
@@ -16,6 +17,7 @@ from backend.auth import (
     hash_password,
     normalize_email,
     validate_registration,
+    verify_google_credential,
     verify_password,
 )
 from backend.database import Base, engine, SessionLocal, get_db
@@ -96,6 +98,11 @@ class LoginRequest(BaseModel):
 class LoginResponse(BaseModel):
     access_token: str
     token_type: str
+
+
+# The default keeps a missing credential on the contract's 401 instead of FastAPI's 422.
+class GoogleSignInRequest(BaseModel):
+    credential: str = ""
 
 
 def _to_item_response(item: FoodItem) -> ItemResponse:
@@ -213,6 +220,28 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> LoginResponse
         raise HTTPException(status_code=401, detail=INCORRECT_LOGIN_MESSAGE)
     if not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=401, detail=INCORRECT_LOGIN_MESSAGE)
+    return LoginResponse(access_token=create_access_token(user.id), token_type="bearer")
+
+
+@app.post("/auth/google", response_model=LoginResponse)
+def google_sign_in(payload: GoogleSignInRequest, db: Session = Depends(get_db)) -> LoginResponse:
+    """Sign in with a Google ID token, creating the account the first time (US-1-T-15)."""
+    claims = verify_google_credential(payload.credential)
+    if claims is None:
+        raise HTTPException(status_code=401, detail=GOOGLE_SIGN_IN_FAILED_MESSAGE)
+
+    email = normalize_email(claims["email"])
+    user = _find_user_by_email(db, email)
+    if user is None:
+        # A Google-only account: no password, so email sign-in can never reach it.
+        user = User(email=email, name=_normalize_name(claims.get("name")), password_hash=None)
+        db.add(user)
+        try:
+            db.commit()
+        except IntegrityError:
+            # Another first sign-in for this email won the race; use the account it created.
+            db.rollback()
+            user = _find_user_by_email(db, email)
     return LoginResponse(access_token=create_access_token(user.id), token_type="bearer")
 
 

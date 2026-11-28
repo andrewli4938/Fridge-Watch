@@ -5,6 +5,8 @@ from datetime import datetime, timedelta, timezone
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from google.auth.transport import requests as google_requests
+from google.oauth2 import id_token
 from pwdlib import PasswordHash
 from sqlalchemy.orm import Session
 
@@ -109,3 +111,31 @@ def get_current_user_id(
             headers={"WWW-Authenticate": "Bearer"},
         )
     return user_id
+
+
+# Google sign-in rules, copied from docs/api-contract.md (Auth -> POST /auth/google). US-1-T-15.
+GOOGLE_SIGN_IN_FAILED_MESSAGE = "Could not verify Google sign-in."
+
+
+def verify_google_credential(credential: str) -> dict | None:
+    """Return the claims of a Google ID token we can trust, or None.
+
+    google-auth checks the signature against Google's published keys, that the token has not
+    expired, that Google issued it, and that it was issued for our GOOGLE_CLIENT_ID. On top of
+    that we require an email Google has verified, since the email is what finds the account.
+    """
+    client_id = os.getenv("GOOGLE_CLIENT_ID")
+    # Not configured, or nothing sent: refuse instead of asking Google.
+    if not client_id or not credential:
+        return None
+    try:
+        claims = id_token.verify_oauth2_token(credential, google_requests.Request(), client_id)
+    except ValueError:
+        # Bad signature, expired, wrong audience or issuer, or not a token at all.
+        return None
+    if claims.get("email_verified") is not True:
+        return None
+    email = claims.get("email")
+    if not isinstance(email, str) or not email:
+        return None
+    return claims

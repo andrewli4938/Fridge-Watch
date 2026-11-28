@@ -60,7 +60,7 @@ description: "Task list for US-1-T-15: sign in with Google"
 
 ### Backend tests (write first, see them fail)
 
-- [ ] T010 [P] [US1] Create `backend/tests/test_auth_google.py`. Copy the in-memory `client` fixture from `test_auth_login.py`, and add a fixture that sets `GOOGLE_CLIENT_ID=test-client-id` with `monkeypatch.setenv` and a helper `fake_google(monkeypatch, claims_or_error)` that patches `backend.auth.id_token.verify_oauth2_token`. Write these tests:
+- [X] T010 [P] [US1] Create `backend/tests/test_auth_google.py`. Copy the in-memory `client` fixture from `test_auth_login.py`, and add a fixture that sets `GOOGLE_CLIENT_ID=test-client-id` with `monkeypatch.setenv` and a helper `fake_google(monkeypatch, claims_or_error)` that patches `backend.auth.id_token.verify_oauth2_token`. Write these tests:
   - (a) `test_US_1_T_15_new_google_user_is_created_and_signed_in`. Claims `{"email": "Sam@Gmail.com", "email_verified": True, "name": "Sam"}` return `200`, `token_type == "bearer"`, and an `access_token` whose `read_access_token` gives the new user's id. The DB row has email `sam@gmail.com`, name `Sam` and `password_hash is None`.
   - (b) `test_US_1_T_15_google_user_without_a_profile_name_gets_no_name`. With no `name` claim, the row's name is `None`.
   - (c) `test_US_1_T_15_checks_the_token_against_the_client_id`. Assert the patched function was called with the posted credential and `"test-client-id"`.
@@ -69,17 +69,17 @@ description: "Task list for US-1-T-15: sign in with Google"
 
 ### Backend implementation
 
-- [ ] T011 [US1] In `backend/auth.py`:
+- [X] T011 [US1] In `backend/auth.py`:
   - Add `from google.auth.transport import requests as google_requests` and `from google.oauth2 import id_token`.
   - Add `GOOGLE_SIGN_IN_FAILED_MESSAGE = "Could not verify Google sign-in."`.
   - Add `verify_google_credential(credential: str) -> dict | None`. Read `os.getenv("GOOGLE_CLIENT_ID")`, and return `None` if it is unset or `credential` is empty. Call `id_token.verify_oauth2_token(credential, google_requests.Request(), client_id)`, and return `None` on `ValueError`. Return `None` unless `claims.get("email_verified") is True` and `claims.get("email")` is a non-empty string. Otherwise return the claims.
   - Give the function a docstring listing what `google-auth` checks (research R1).
-- [ ] T012 [US1] In `backend/main.py`:
+- [X] T012 [US1] In `backend/main.py`:
   - Add `class GoogleSignInRequest(BaseModel): credential: str = ""`, with a comment that the default keeps the contract's 401 instead of a 422.
   - Add `@app.post("/auth/google", response_model=LoginResponse)`. Call `verify_google_credential`, and raise `HTTPException(401, GOOGLE_SIGN_IN_FAILED_MESSAGE)` on `None`.
   - Set `email = normalize_email(claims["email"])` and `user = _find_user_by_email(db, email)`. If there is none, add `User(email=email, name=_normalize_name(claims.get("name")), password_hash=None)` and commit. On `IntegrityError`, roll back and re-read the user by email (research R3).
   - Return `LoginResponse(access_token=create_access_token(user.id), token_type="bearer")`, matching the login route's return.
-- [ ] T013 [US1] Run `pytest backend/tests/test_auth_google.py -v`. T010 (a)–(e) should pass.
+- [X] T013 [US1] Run `pytest backend/tests/test_auth_google.py -v`. T010 (a)–(e) should pass.
 
 ### Frontend tests (write first, see them fail)
 
