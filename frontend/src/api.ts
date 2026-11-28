@@ -177,7 +177,8 @@ export interface RegisteredUser {
 
 const REGISTER_FALLBACK_MESSAGE = 'Could not create your account. Please try again.'
 
-export async function registerUser(email: string, password: string): Promise<RegisteredUser> {
+// The name is sent as typed: the server trims it and stores a blank one as null (US-1-T-13).
+export async function registerUser(email: string, password: string, name: string): Promise<RegisteredUser> {
   const baseUrl = import.meta.env.VITE_API_URL?.replace(/\/+$/, '')
   if (!baseUrl) throw new Error(REGISTER_FALLBACK_MESSAGE)
 
@@ -186,7 +187,7 @@ export async function registerUser(email: string, password: string): Promise<Reg
     response = await fetch(`${baseUrl}/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, name }),
     })
   } catch {
     // Network failure: the server could not be reached.

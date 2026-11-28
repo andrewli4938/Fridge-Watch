@@ -3,11 +3,12 @@ import { useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/Button'
 
 interface RegisterProps {
-  onSubmit: (email: string, password: string) => Promise<void>
+  onSubmit: (email: string, password: string, name: string) => Promise<void>
   onBackToLogin: () => void
 }
 
 export function Register({ onSubmit, onBackToLogin }: RegisterProps) {
+  const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -20,10 +21,10 @@ export function Register({ onSubmit, onBackToLogin }: RegisterProps) {
     setIsSubmitting(true)
 
     try {
-      // Send what was typed; the server trims and lowercases the email.
-      await onSubmit(email, password)
+      // Send what was typed; the server trims both, lowercases the email, and stores a blank name as null.
+      await onSubmit(email, password, name)
     } catch (cause: unknown) {
-      // The email field is left as typed so the user can fix it and try again.
+      // Every field is left as typed so the user can fix it and try again.
       setSubmitError(cause instanceof Error ? cause.message : 'Could not create your account. Please try again.')
     } finally {
       setIsSubmitting(false)
@@ -41,6 +42,22 @@ export function Register({ onSubmit, onBackToLogin }: RegisterProps) {
 
         {/* noValidate: the server's messages are shown instead of the browser's popups. */}
         <form className="space-y-5" onSubmit={handleSubmit} noValidate>
+          <div className="space-y-2">
+            <label htmlFor="register-name" className="text-sm font-medium">Name (optional)</label>
+            <input
+              id="register-name"
+              name="name"
+              type="text"
+              autoComplete="name"
+              autoCapitalize="words"
+              enterKeyHint="next"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              className="h-11 w-full rounded-lg border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              placeholder="What should we call you?"
+            />
+          </div>
+
           <div className="space-y-2">
             <label htmlFor="register-email" className="text-sm font-medium">Email</label>
             <input

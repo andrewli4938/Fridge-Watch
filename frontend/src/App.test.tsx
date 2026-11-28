@@ -249,10 +249,36 @@ describe('App registration flow (US-1-T-9)', () => {
     expect(globalThis.fetch).toHaveBeenCalledWith('http://api.test/auth/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'Sam@Example.com', password: 'password123' }),
+      // Name was left empty (US-1-T-14), so it is sent as an empty string.
+      body: JSON.stringify({ email: 'Sam@Example.com', password: 'password123', name: '' }),
     })
     expect(screen.getByLabelText('Email')).toHaveValue('sam@example.com')
     expect(screen.getByLabelText('Password')).toHaveValue('')
+  })
+
+  it('US-1-T-14 AC4 creating an account with a name sends it and continues to sign-in', async () => {
+    vi.stubEnv('VITE_API_URL', 'http://api.test')
+    vi.resetModules()
+    const { App } = await import('@/App')
+
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      json: async () => ({ id: 1, email: 'sam@example.com' }),
+    } as unknown as Response)
+
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
+    fireEvent.change(screen.getByLabelText('Name (optional)'), { target: { value: 'Sam' } })
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'sam@example.com' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password123' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
+
+    expect(await screen.findByText('Account created. Sign in to continue.')).toBeInTheDocument()
+    expect(globalThis.fetch).toHaveBeenCalledWith('http://api.test/auth/register', expect.objectContaining({
+      body: JSON.stringify({ email: 'sam@example.com', password: 'password123', name: 'Sam' }),
+    }))
+    expect(screen.getByLabelText('Email')).toHaveValue('sam@example.com')
   })
 
   it('US-1-T-9 AC7 the notice and email do not come back after sign-in and logout', async () => {

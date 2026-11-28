@@ -25,7 +25,7 @@ description: "Task list for US-1-T-14: name at sign-up and account screen tidy-u
 
 **Purpose**: Start from the graded branch and a green baseline.
 
-- [ ] T001 Confirm the branch is `task/US-1-T-14` and that its first commit is `docs/tasks/sprint-4/US-1-T-14.md` alone, tagged `US-1-T-14-base` (`git log --oneline --reverse origin/main..`). Then run `npx vitest run` in `frontend/` and note that every existing test passes before any change.
+- [X] T001 Confirm the branch is `task/US-1-T-14` and that its first commit is `docs/tasks/sprint-4/US-1-T-14.md` alone, tagged `US-1-T-14-base` (`git log --oneline --reverse origin/main..`). Then run `npx vitest run` in `frontend/` and note that every existing test passes before any change.
 
 ---
 
@@ -43,28 +43,28 @@ description: "Task list for US-1-T-14: name at sign-up and account screen tidy-u
 
 ### Tests for User Story 1 (write first, see them fail)
 
-- [ ] T002 [P] [US1] In `frontend/src/api.test.ts`, add `it('US-1-T-14 registerUser sends the name as typed with the email and password')`. Call `registerUser('sam@example.com', 'password123', '  Sam  ')` and check that fetch got body `JSON.stringify({ email: 'sam@example.com', password: 'password123', name: '  Sam  ' })`. Per research R1, the name is "sent as typed; the server trims it and stores blank as `null`".
-- [ ] T003 [P] [US1] In `frontend/src/pages/Register.test.tsx`, add a `describe('Register (US-1-T-14)')` block with these tests:
+- [X] T002 [P] [US1] In `frontend/src/api.test.ts`, add `it('US-1-T-14 registerUser sends the name as typed with the email and password')`. Call `registerUser('sam@example.com', 'password123', '  Sam  ')` and check that fetch got body `JSON.stringify({ email: 'sam@example.com', password: 'password123', name: '  Sam  ' })`. Per research R1, the name is "sent as typed; the server trims it and stores blank as `null`".
+- [X] T003 [P] [US1] In `frontend/src/pages/Register.test.tsx`, add a `describe('Register (US-1-T-14)')` block with these tests:
   - (a) A field labelled `Name (optional)` exists with `autocomplete="name"`.
   - (b) Typing a name, email and password, then pressing "Create account", calls `onSubmit('sam@example.com', 'password123', 'Sam')`.
   - (c) Leaving Name empty calls `onSubmit(email, password, '')` and shows no `alert`.
   - (d) When `onSubmit` rejects, the `alert` shows its message and Name, Email and Password keep their values.
 
   Pass `onBack={vi.fn()}` in the new renders.
-- [ ] T004 [US1] In `frontend/src/App.test.tsx` (US-1-T-9 register describe block):
+- [X] T004 [US1] In `frontend/src/App.test.tsx` (US-1-T-9 register describe block):
   - Add `it('US-1-T-14 creating an account with a name sends it and continues to sign-in')`. Fill Name `Sam` and check the `/auth/register` body includes `"name":"Sam"`. Then check that "Account created. Sign in to continue." shows with the email prefilled.
   - Update the existing exact-body assertion (`JSON.stringify({ email: 'Sam@Example.com', password: 'password123' })`) to `{ email: 'Sam@Example.com', password: 'password123', name: '' }`, per research R5. Keep its "email sent as typed" check.
 
 ### Implementation for User Story 1
 
-- [ ] T005 [P] [US1] In `frontend/src/api.ts`, change `registerUser(email: string, password: string)` to `registerUser(email: string, password: string, name: string)` and send `JSON.stringify({ email, password, name })`. Statuses, messages and the `{ id, email }` return shape stay unchanged.
-- [ ] T006 [US1] In `frontend/src/pages/Register.tsx`:
+- [X] T005 [P] [US1] In `frontend/src/api.ts`, change `registerUser(email: string, password: string)` to `registerUser(email: string, password: string, name: string)` and send `JSON.stringify({ email, password, name })`. Statuses, messages and the `{ id, email }` return shape stay unchanged.
+- [X] T006 [US1] In `frontend/src/pages/Register.tsx`:
   - Add `const [name, setName] = useState('')`.
   - Before Email, add a `<label htmlFor="register-name">Name (optional)</label>` and its input: `id="register-name"`, `name="name"`, `type="text"`, `autoComplete="name"`, `autoCapitalize="words"`, `enterKeyHint="next"`, styled like the other inputs.
   - Change `onSubmit` in `RegisterProps` to `(email: string, password: string, name: string) => Promise<void>` and call `onSubmit(email, password, name)`.
   - Don't reset any field on failure.
-- [ ] T007 [US1] In `frontend/src/App.tsx`, change the `Register` `onSubmit` to `async (email, password, name) => { const user = await registerUser(email, password, name); ... }`, with the rest unchanged.
-- [ ] T008 [US1] Run `npx vitest run src/api.test.ts src/pages/Register.test.tsx src/App.test.tsx` in `frontend/`. T002–T004 should now pass and nothing else should fail.
+- [X] T007 [US1] In `frontend/src/App.tsx`, change the `Register` `onSubmit` to `async (email, password, name) => { const user = await registerUser(email, password, name); ... }`, with the rest unchanged.
+- [X] T008 [US1] Run `npx vitest run src/api.test.ts src/pages/Register.test.tsx src/App.test.tsx` in `frontend/`. T002–T004 should now pass and nothing else should fail.
 
 **Checkpoint**: A name typed at sign-up is stored. This is a releasable MVP.
 

@@ -38,22 +38,22 @@ describe('registerUser (US-1-T-9)', () => {
     globalThis.fetch = vi.fn().mockResolvedValue(
       mockResponse(409, { detail: 'An account with this email already exists.' }),
     )
-    await expect(registerUser('sam@example.com', 'password123'))
+    await expect(registerUser('sam@example.com', 'password123', ''))
       .rejects.toThrow('An account with this email already exists.')
 
     globalThis.fetch = vi.fn().mockResolvedValue(
       mockResponse(400, { detail: 'Enter a valid email address.' }),
     )
-    await expect(registerUser('sam', 'password123')).rejects.toThrow('Enter a valid email address.')
+    await expect(registerUser('sam', 'password123', '')).rejects.toThrow('Enter a valid email address.')
   })
 
   it('US-1-T-9 AC9 registerUser throws the fallback on network errors and other statuses', async () => {
     globalThis.fetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
-    await expect(registerUser('sam@example.com', 'password123')).rejects.toThrow(FALLBACK)
+    await expect(registerUser('sam@example.com', 'password123', '')).rejects.toThrow(FALLBACK)
 
     for (const status of [500, 422]) {
       globalThis.fetch = vi.fn().mockResolvedValue(mockResponse(status, { detail: 'server text' }))
-      await expect(registerUser('sam@example.com', 'password123')).rejects.toThrow(FALLBACK)
+      await expect(registerUser('sam@example.com', 'password123', '')).rejects.toThrow(FALLBACK)
     }
   })
 
@@ -65,7 +65,33 @@ describe('registerUser (US-1-T-9)', () => {
       json: async () => { throw new SyntaxError('Unexpected end of JSON input') },
     } as unknown as Response)
 
-    await expect(registerUser('sam@example.com', 'password123')).rejects.toThrow(FALLBACK)
+    await expect(registerUser('sam@example.com', 'password123', '')).rejects.toThrow(FALLBACK)
+  })
+})
+
+describe('registerUser name (US-1-T-14)', () => {
+  const originalFetch = globalThis.fetch
+
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', 'http://api.test')
+  })
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch
+    vi.unstubAllEnvs()
+  })
+
+  it('US-1-T-14 AC1 registerUser sends the name as typed with the email and password', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue(mockResponse(201, { id: 1, email: 'sam@example.com' }))
+
+    await registerUser('sam@example.com', 'password123', '  Sam  ')
+
+    // The server trims the name and stores a blank one as null, so the app sends it untouched.
+    expect(globalThis.fetch).toHaveBeenCalledWith('http://api.test/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'sam@example.com', password: 'password123', name: '  Sam  ' }),
+    })
   })
 })
 

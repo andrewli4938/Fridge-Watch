@@ -87,9 +87,9 @@ export function App() {
     return (
       <>
         <Register
-          onSubmit={async (email, password) => {
+          onSubmit={async (email, password, name) => {
             // Registering does not sign the user in; they sign in on the login page next.
-            const user = await registerUser(email, password)
+            const user = await registerUser(email, password, name)
             setPrefillEmail(user.email)
             setNotice('Account created. Sign in to continue.')
             setView('login')
