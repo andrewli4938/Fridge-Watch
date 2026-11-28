@@ -10,13 +10,21 @@ import { ReviewPage } from '@/pages/ReviewPage'
 import { ScannerPage, type HandoffRow } from '@/pages/ScannerPage'
 import { Welcome } from '@/pages/Welcome'
 import { Button } from '@/components/ui/Button'
+import { AddToHomeScreenHint } from '@/components/AddToHomeScreenHint'
 import { UnauthorizedError, createItem, createItemsBatch, fetchItems, loginUser, registerUser } from '@/api'
 import { previewItems } from '@/data/previewItems'
 import { clearSavedToken, readSavedToken, saveToken } from '@/lib/savedToken'
+import { shouldShowAddToHomeScreenHint } from '@/lib/shouldShowAddToHomeScreenHint'
 import type { FoodItem, NewFoodItem } from '@/types/foodItem'
+
+function isStandaloneMode() {
+  const safariNavigator = navigator as Navigator & { standalone?: boolean }
+  return Boolean(safariNavigator.standalone) || window.matchMedia?.('(display-mode: standalone)').matches === true
+}
 
 export function App() {
   const isPreview = import.meta.env.DEV && !import.meta.env.VITE_API_URL
+  const showInstallHint = shouldShowAddToHomeScreenHint(navigator.userAgent, isStandaloneMode())
   // The access token from sign-in, saved in the browser until Log out or a refused request
   // (US-1-T-12). A saved token signs the user straight back in when the page reloads.
   const [token, setToken] = useState<string | null>(() => (isPreview ? null : readSavedToken()))
@@ -77,16 +85,19 @@ export function App() {
 
   if (!isLoggedIn && view === 'register') {
     return (
-      <Register
-        onSubmit={async (email, password) => {
-          // Registering does not sign the user in; they sign in on the login page next.
-          const user = await registerUser(email, password)
-          setPrefillEmail(user.email)
-          setNotice('Account created. Sign in to continue.')
-          setView('login')
-        }}
-        onBackToLogin={() => setView('login')}
-      />
+      <>
+        <Register
+          onSubmit={async (email, password) => {
+            // Registering does not sign the user in; they sign in on the login page next.
+            const user = await registerUser(email, password)
+            setPrefillEmail(user.email)
+            setNotice('Account created. Sign in to continue.')
+            setView('login')
+          }}
+          onBackToLogin={() => setView('login')}
+        />
+        <AddToHomeScreenHint visible={showInstallHint} />
+      </>
     )
   }
 
@@ -101,29 +112,32 @@ export function App() {
 
   if (!isLoggedIn) {
     return (
-      <Login
-        onSubmit={async (email, password) => {
-          // Preview mode has no server, so it signs in without a token.
-          // A refused sign-in throws here, and Login shows the message.
-          if (!isPreview) {
-            const newToken = await loginUser(email, password)
-            saveToken(newToken)
-            setToken(newToken)
-          }
-          // The "Account created" notice is only for the sign-in right after registering.
-          setNotice(null)
-          setPrefillEmail('')
-          // Show the loading state, not an empty fridge, until this account's food arrives.
-          if (!isPreview) setIsLoading(true)
-          setIsLoggedIn(true)
-        }}
-        onCreateAccount={() => {
-          setNotice(null)
-          setView('register')
-        }}
-        notice={notice}
-        initialEmail={prefillEmail}
-      />
+      <>
+        <Login
+          onSubmit={async (email, password) => {
+            // Preview mode has no server, so it signs in without a token.
+            // A refused sign-in throws here, and Login shows the message.
+            if (!isPreview) {
+              const newToken = await loginUser(email, password)
+              saveToken(newToken)
+              setToken(newToken)
+            }
+            // The "Account created" notice is only for the sign-in right after registering.
+            setNotice(null)
+            setPrefillEmail('')
+            // Show the loading state, not an empty fridge, until this account's food arrives.
+            if (!isPreview) setIsLoading(true)
+            setIsLoggedIn(true)
+          }}
+          onCreateAccount={() => {
+            setNotice(null)
+            setView('register')
+          }}
+          notice={notice}
+          initialEmail={prefillEmail}
+        />
+        <AddToHomeScreenHint visible={showInstallHint} />
+      </>
     )
   }
 
@@ -141,6 +155,7 @@ export function App() {
           </div>
         </div>
       </header>
+      <AddToHomeScreenHint visible={showInstallHint} />
       {screen === 'scanner' && (
         <>
           <div className="mx-auto max-w-md px-4 pt-4">
