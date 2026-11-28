@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 import { DeleteButton } from '@/components/DeleteButton'
 import { MarkAsOpenedButton } from '@/components/MarkAsOpenedButton'
-import { LogoutButton } from '@/components/LogoutButton'
+import { AccountMenu } from '@/components/AccountMenu'
 import { InventoryList } from '@/pages/InventoryList'
 import { Login } from '@/pages/Login'
 import { Register } from '@/pages/Register'
@@ -44,7 +44,7 @@ export function App() {
   // that arrives late can never change the next user's screen or sign them out.
   const [session, setSession] = useState(() => new AbortController())
 
-  // The one way back to the login page: "Log out" passes no notice, a refused request passes one.
+  // The one way to sign out: "Log out" passes no notice, a refused request passes one.
   const signOut = useCallback((loginNotice: string | null) => {
     session.abort()
     setSession(new AbortController())
@@ -59,7 +59,9 @@ export function App() {
     setReviewRows([])
     setError(null)
     setScreen('inventory')
-    setView('login')
+    // "Log out" returns to the welcome page (US-1-T-14). A refused request still shows login with
+    // its notice; where that lands belongs to the Sprint 4 session task.
+    setView(loginNotice === null ? 'welcome' : 'login')
     setNotice(loginNotice)
   }, [isPreview, session, token])
   // The server refused the token (expired or invalid), so the user must sign in again.
@@ -159,7 +161,7 @@ export function App() {
             {screen === 'inventory' && (
               <Button variant="outline" size="sm" onClick={() => setScreen('scanner')}>Scan food</Button>
             )}
-            <LogoutButton onLogout={() => signOut(null)} />
+            <AccountMenu onLogout={() => signOut(null)} />
           </div>
         </div>
       </header>

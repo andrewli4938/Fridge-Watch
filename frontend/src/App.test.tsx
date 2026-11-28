@@ -60,6 +60,11 @@ async function signIn() {
   fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
   await screen.findByRole('heading', { name: 'My refrigerator' })
 }
+// Log out now sits inside the top-bar Account menu (US-1-T-14). `hidden` reaches it while a dialog is open.
+async function logOut({ hidden = false } = {}) {
+  fireEvent.click(screen.getByRole('button', { name: 'Account', hidden }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Log out', hidden }))
+}
 async function loadInventory() {
   fetchMock.mockResolvedValueOnce(reply({ access_token: 'abc', token_type: 'bearer' }))
   fetchMock.mockResolvedValueOnce(reply([milk, soup, peas]))
@@ -304,9 +309,11 @@ describe('App registration flow (US-1-T-9)', () => {
 
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password123' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
-    fireEvent.click(await screen.findByRole('button', { name: /log out/i }))
+    await screen.findByRole('button', { name: 'Account' })
+    await logOut()
 
-    expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument()
+    // Log out lands on the welcome page (US-1-T-14); open sign-in to check it starts clean.
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }))
     expect(screen.queryByText('Account created. Sign in to continue.')).not.toBeInTheDocument()
     expect(screen.getByLabelText('Email')).toHaveValue('')
   })
@@ -369,7 +376,7 @@ describe('App sign-in (US-1-T-10)', () => {
 
     signIn()
 
-    expect(await screen.findByRole('button', { name: /log out/i })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Account' })).toBeInTheDocument()
     // The server checked the details; the page did not just let anyone in.
     expect(fetchMock).toHaveBeenCalledWith('http://api.test/auth/login', expect.objectContaining({ method: 'POST' }))
   })
@@ -379,7 +386,7 @@ describe('App sign-in (US-1-T-10)', () => {
     await renderApp()
 
     signIn()
-    await screen.findByRole('button', { name: /log out/i })
+    await screen.findByRole('button', { name: 'Account' })
     fireEvent.click(screen.getByRole('button', { name: 'Add food' }))
     fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }))
     const dialog = screen.getByRole('dialog')
@@ -398,10 +405,11 @@ describe('App sign-in (US-1-T-10)', () => {
     await renderApp()
 
     signIn()
-    fireEvent.click(await screen.findByRole('button', { name: /log out/i }))
+    await screen.findByRole('button', { name: 'Account' })
+    await logOut()
     expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument()
     signIn()
-    await screen.findByRole('button', { name: /log out/i })
+    await screen.findByRole('button', { name: 'Account' })
 
     const calls = itemsCalls(fetchMock)
     expect(calls[calls.length - 1][1].headers).toEqual({ Authorization: 'Bearer def' })
@@ -419,7 +427,7 @@ describe('App sign-in (US-1-T-10)', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Incorrect email or password.')
     expect(screen.getByLabelText('Email')).toHaveValue('sam@example.com')
-    expect(screen.queryByRole('button', { name: /log out/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Account' })).not.toBeInTheDocument()
   })
 
   it('US-1-T-10 AC8 an unreachable server shows the fallback', async () => {
@@ -429,7 +437,7 @@ describe('App sign-in (US-1-T-10)', () => {
     signIn()
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not sign in. Please try again.')
-    expect(screen.queryByRole('button', { name: /log out/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Account' })).not.toBeInTheDocument()
   })
 })
 
@@ -575,7 +583,7 @@ describe('App token checks (US-1-T-11)', () => {
 
   function expectBackAtLogin() {
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeVisible()
-    expect(screen.queryByRole('button', { name: /log out/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Account' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Milk' })).not.toBeInTheDocument()
   }
 
@@ -651,7 +659,7 @@ describe('App token checks (US-1-T-11)', () => {
     fetchMock.mockReturnValueOnce(pending.promise)
     actions['add food']()
     // The add-food dialog is still open and hides the page from the accessibility tree.
-    fireEvent.click(screen.getByRole('button', { name: /log out/i, hidden: true }))
+    await logOut({ hidden: true })
     fetchMock.mockResolvedValueOnce(reply({ access_token: 'def', token_type: 'bearer' }))
     fetchMock.mockResolvedValueOnce(reply([soup]))
     await signIn()
@@ -661,7 +669,7 @@ describe('App token checks (US-1-T-11)', () => {
 
     expect(fetchMock.mock.calls[2][1]?.signal?.aborted).toBe(true)
     expect(screen.queryByRole('button', { name: 'Eggs' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /log out/i })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Account' })).toBeVisible()
   })
 
   it("US-1-T-11 AC10 logging out cancels the scanner's requests", async () => {
@@ -669,7 +677,7 @@ describe('App token checks (US-1-T-11)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
     const { signal } = scannerProps.current
 
-    fireEvent.click(screen.getByRole('button', { name: /log out/i }))
+    await logOut()
 
     expect(signal?.aborted).toBe(true)
   })
@@ -746,7 +754,7 @@ describe('App staying signed in (US-1-T-12)', () => {
   it('US-1-T-12 AC4 logging out forgets the token, so a reload shows the login page', async () => {
     await loadInventory()
 
-    fireEvent.click(screen.getByRole('button', { name: /log out/i }))
+    await logOut()
 
     expect(localStorage.getItem(SAVED)).toBeNull()
     const callsBefore = fetchMock.mock.calls.length
@@ -1101,5 +1109,71 @@ describe('account screens (US-1-T-14)', () => {
     expect(screen.getByLabelText('Name (optional)')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Back to welcome' }))
     expect(welcomeHeading()).toBeInTheDocument()
+  })
+})
+
+describe('Account menu and Log out (US-1-T-14)', () => {
+  const SAVED = 'fridgewatch.accessToken'
+  const welcomeHeading = () => screen.getByRole('heading', { name: 'Know what’s fresh. Use what you have.' })
+  const itemCalls = () => fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/items'))
+
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', 'http://localhost:8000')
+    vi.stubGlobal('fetch', fetchMock)
+    fetchMock.mockReset()
+  })
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  function expectAccountNotLogOut() {
+    expect(screen.getByRole('button', { name: 'Account' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: /log out/i })).not.toBeInTheDocument()
+  }
+
+  it('US-1-T-14 AC8 the Account menu replaces the Log out button on inventory, scanner and review', async () => {
+    await loadInventory()
+    expectAccountNotLogOut()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+    expectAccountNotLogOut()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }))
+    expect(screen.getByRole('heading', { name: 'Review scanned food' })).toBeVisible()
+    expectAccountNotLogOut()
+  })
+
+  it('US-1-T-14 AC9 Log out shows the welcome page and a reload stays signed out', async () => {
+    await loadInventory()
+
+    await logOut()
+
+    expect(welcomeHeading()).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Account' })).not.toBeInTheDocument()
+    expect(localStorage.getItem(SAVED)).toBeNull()
+
+    const itemCallsBefore = itemCalls().length
+    cleanup()
+    render(<App />)
+    expect(welcomeHeading()).toBeVisible()
+    expect(itemCalls()).toHaveLength(itemCallsBefore)
+  })
+
+  it('US-1-T-14 AC10 a refused token still returns to sign-in with the notice', async () => {
+    await loadInventory()
+    fetchMock.mockResolvedValueOnce(reply({ detail: 'Not authenticated' }, 401))
+
+    // Opening the scanner and going back reloads nothing, so trigger a request: add food.
+    fireEvent.click(screen.getByRole('button', { name: 'Add food' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText('Food name'), { target: { value: 'Eggs' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add food' }))
+
+    expect(await screen.findByText('Please log in again.')).toBeVisible()
+    expect(screen.getByLabelText('Email')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Know what’s fresh. Use what you have.' })).not.toBeInTheDocument()
   })
 })

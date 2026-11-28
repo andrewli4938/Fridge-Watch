@@ -113,18 +113,18 @@ description: "Task list for US-1-T-14: name at sign-up and account screen tidy-u
 
 ### Tests for User Story 3 (write first, see them fail)
 
-- [ ] T016 [P] [US3] Create `frontend/src/components/AccountMenu.test.tsx` with `US-1-T-14` tests:
+- [X] T016 [P] [US3] Create `frontend/src/components/AccountMenu.test.tsx` with `US-1-T-14` tests:
   - (a) A button `Account` with `aria-haspopup="menu"` is shown, and no `menuitem` is in the document yet.
   - (b) `fireEvent.click` on Account shows `menuitem` `Log out`.
   - (c) Choosing it calls `onLogout` once and the menu closes.
   - (d) Pressing Escape on the open menu closes it, and `onLogout` is not called.
 
   This is also the research R2 spike. If `fireEvent.click` doesn't open the menu in jsdom, try `fireEvent.mouseDown` and then `fireEvent.click`. Stop and ask after 3 attempts (AGENTS "Stop and ask").
-- [ ] T017 [US3] In `frontend/src/App.test.tsx`, add a helper `function logOut() { fireEvent.click(screen.getByRole('button', { name: 'Account' })); fireEvent.click(screen.getByRole('menuitem', { name: 'Log out' })) }`, with an option for `hidden: true` lookups. Then add these tests:
+- [X] T017 [US3] In `frontend/src/App.test.tsx`, add a helper `function logOut() { fireEvent.click(screen.getByRole('button', { name: 'Account' })); fireEvent.click(screen.getByRole('menuitem', { name: 'Log out' })) }`, with an option for `hidden: true` lookups. Then add these tests:
   - `US-1-T-14 the Account menu replaces the Log out button on inventory, scanner and review`. Check there's an Account button and no `button` named `/log out/i` on each screen.
   - `US-1-T-14 Log out shows the welcome page and a reload stays signed out`. Check the welcome heading shows, the saved token is null, and a reload makes no new `/items` call.
   - `US-1-T-14 a refused token still returns to sign-in with the notice`. Reuse an existing 401 flow and check "Please log in again." shows on the login form.
-- [ ] T018 [US3] In `frontend/src/App.test.tsx`, update the existing tests listed in research R5. Don't remove or weaken any assertion.
+- [X] T018 [US3] In `frontend/src/App.test.tsx`, update the existing tests listed in research R5. Don't remove or weaken any assertion.
   - Where `findByRole('button', { name: /log out/i })` marks "signed in", use `findByRole('button', { name: 'Account' })` instead.
   - Where `queryByRole('button', { name: /log out/i })` marks "not signed in", query `Account` instead. This includes `expectBackAtLogin`.
   - Replace direct Log out clicks with `logOut()`. US-1-T-11 AC10 uses the `hidden: true` variant.
@@ -132,16 +132,16 @@ description: "Task list for US-1-T-14: name at sign-up and account screen tidy-u
 
 ### Implementation for User Story 3
 
-- [ ] T019 [P] [US3] Create `frontend/src/components/AccountMenu.tsx`, exporting `AccountMenu({ onLogout }: AccountMenuProps)`.
+- [X] T019 [P] [US3] Create `frontend/src/components/AccountMenu.tsx`, exporting `AccountMenu({ onLogout }: AccountMenuProps)`.
   - Use `Menu` from `@base-ui/react/menu`.
   - `Menu.Trigger` is `render={<Button variant="outline" className="h-11 px-3" />}` and contains `<CircleUserRound aria-hidden="true" />Account`.
   - Then `Menu.Portal`, `Menu.Positioner` with `sideOffset={8}` and `align="end"`, `Menu.Popup` (`className="min-w-40 rounded-lg border bg-popover p-1 text-popover-foreground shadow-md"`), and `Menu.Item` with `onClick={onLogout}` (`className="flex h-11 cursor-default items-center gap-2 rounded-md px-3 text-sm outline-none data-highlighted:bg-muted"`) containing `<LogOut aria-hidden="true" />Log out`.
   - Icons come from `lucide-react`. Don't edit `frontend/src/components/ui/`.
-- [ ] T020 [US3] In `frontend/src/App.tsx`:
+- [X] T020 [US3] In `frontend/src/App.tsx`:
   - Replace the `LogoutButton` import and usage with `<AccountMenu onLogout={() => signOut(null)} />`.
   - In `signOut`, change `setView('login')` to `setView(loginNotice === null ? 'welcome' : 'login')`, with a comment that the 401 path stays on login for Rin's session task.
-- [ ] T021 [US3] Delete `frontend/src/components/LogoutButton.tsx`, after confirming with `grep -rn LogoutButton frontend/src` that only `App.tsx` used it.
-- [ ] T022 [US3] Run `npx vitest run` in `frontend/`. The whole suite should pass, including T016–T018.
+- [X] T021 [US3] Delete `frontend/src/components/LogoutButton.tsx`, after confirming with `grep -rn LogoutButton frontend/src` that only `App.tsx` used it.
+- [X] T022 [US3] Run `npx vitest run` in `frontend/`. The whole suite should pass, including T016–T018.
 
 **Checkpoint**: All three stories work together.
 
