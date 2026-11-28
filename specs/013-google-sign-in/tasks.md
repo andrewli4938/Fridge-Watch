@@ -163,7 +163,7 @@ description: "Task list for US-1-T-15: sign in with Google"
 
 ## Phase 6: Polish & Cross-Cutting
 
-- [ ] T030 Run `pytest backend/tests -q`, then `npm run lint && npm run typecheck && npx vitest run && npm run build` in `frontend/`. Fix only what this task caused, and list the failures that were already there from T001.
+- [X] T030 Run `pytest backend/tests -q`, then `npm run lint && npm run typecheck && npx vitest run && npm run build` in `frontend/`. Fix only what this task caused, and list the failures that were already there from T001.
 - [ ] T031 Before committing T008, the user announces the `POST /auth/google` contract change, the nullable `password_hash` and the two new Python packages in the group chat (constitution V and the dependency rule). Record this in the PR description.
 - [ ] T032 Run the manual steps in `specs/013-google-sign-in/quickstart.md` once Rin or Jen has set up the Google OAuth client and the env vars. Until then, note in the PR that this was verified only against the stubs. Take a Supabase `pg_dump` before the deploy runs migration 0004.
 
