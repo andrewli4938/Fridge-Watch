@@ -11,7 +11,7 @@ import { ScannerPage, type HandoffRow } from '@/pages/ScannerPage'
 import { Welcome } from '@/pages/Welcome'
 import { Button } from '@/components/ui/Button'
 import { AddToHomeScreenHint } from '@/components/AddToHomeScreenHint'
-import { UnauthorizedError, createItem, createItemsBatch, fetchItems, loginUser, registerUser } from '@/api'
+import { UnauthorizedError, createItem, createItemsBatch, fetchItems, googleSignIn, loginUser, registerUser } from '@/api'
 import { previewItems } from '@/data/previewItems'
 import { clearSavedToken, readSavedToken, saveToken } from '@/lib/savedToken'
 import { shouldShowAddToHomeScreenHint } from '@/lib/shouldShowAddToHomeScreenHint'
@@ -24,6 +24,8 @@ function isStandaloneMode() {
 
 export function App() {
   const isPreview = import.meta.env.DEV && !import.meta.env.VITE_API_URL
+  // The Google button's flag (US-1-T-15): it shows only when a client ID is configured.
+  const googleClientId = isPreview ? '' : (import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '')
   const showInstallHint = shouldShowAddToHomeScreenHint(navigator.userAgent, isStandaloneMode())
   // The access token from sign-in, saved in the browser until Log out or a refused request
   // (US-1-T-12). A saved token signs the user straight back in when the page reloads.
@@ -65,6 +67,23 @@ export function App() {
   // The server refused the token (expired or invalid), so the user must sign in again.
   const handleUnauthorized = useCallback(() => signOut('Please log in again.'), [signOut])
 
+  // What every successful sign-in does, email or Google. Preview mode signs in without a token.
+  const finishSignIn = (newToken: string | null) => {
+    if (newToken !== null) {
+      saveToken(newToken)
+      setToken(newToken)
+    }
+    // The "Account created" notice is only for the sign-in right after registering.
+    setNotice(null)
+    setPrefillEmail('')
+    // Show the loading state, not an empty fridge, until this account's food arrives.
+    if (newToken !== null) setIsLoading(true)
+    setIsLoggedIn(true)
+  }
+  // Google gives the same kind of token as email sign-in, so it is saved the same way.
+  // A refused sign-in throws here, and the page shows the message.
+  const handleGoogleCredential = async (credential: string) => finishSignIn(await googleSignIn(credential))
+
   useEffect(() => {
     if (!isLoggedIn || isPreview) return
     const controller = new AbortController()
@@ -95,6 +114,8 @@ export function App() {
             setView('login')
           }}
           onBackToLogin={() => setView('login')}
+          googleClientId={googleClientId || undefined}
+          onGoogleCredential={handleGoogleCredential}
         />
         <AddToHomeScreenHint visible={showInstallHint} />
       </>
@@ -117,17 +138,7 @@ export function App() {
           onSubmit={async (email, password) => {
             // Preview mode has no server, so it signs in without a token.
             // A refused sign-in throws here, and Login shows the message.
-            if (!isPreview) {
-              const newToken = await loginUser(email, password)
-              saveToken(newToken)
-              setToken(newToken)
-            }
-            // The "Account created" notice is only for the sign-in right after registering.
-            setNotice(null)
-            setPrefillEmail('')
-            // Show the loading state, not an empty fridge, until this account's food arrives.
-            if (!isPreview) setIsLoading(true)
-            setIsLoggedIn(true)
+            finishSignIn(isPreview ? null : await loginUser(email, password))
           }}
           onCreateAccount={() => {
             setNotice(null)
@@ -135,6 +146,8 @@ export function App() {
           }}
           notice={notice}
           initialEmail={prefillEmail}
+          googleClientId={googleClientId || undefined}
+          onGoogleCredential={handleGoogleCredential}
         />
         <AddToHomeScreenHint visible={showInstallHint} />
       </>

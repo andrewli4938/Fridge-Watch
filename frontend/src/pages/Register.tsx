@@ -1,13 +1,17 @@
 import { useState, type FormEvent } from 'react'
 
+import { GoogleSignInButton } from '@/components/GoogleSignInButton'
 import { Button } from '@/components/ui/Button'
 
 interface RegisterProps {
   onSubmit: (email: string, password: string) => Promise<void>
   onBackToLogin: () => void
+  // Both set: show "Continue with Google" below the form (US-1-T-15).
+  googleClientId?: string
+  onGoogleCredential?: (credential: string) => Promise<void>
 }
 
-export function Register({ onSubmit, onBackToLogin }: RegisterProps) {
+export function Register({ onSubmit, onBackToLogin, googleClientId, onGoogleCredential }: RegisterProps) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -27,6 +31,17 @@ export function Register({ onSubmit, onBackToLogin }: RegisterProps) {
       setSubmitError(cause instanceof Error ? cause.message : 'Could not create your account. Please try again.')
     } finally {
       setIsSubmitting(false)
+    }
+  }
+
+  // A refused Google sign-in shows its message in the same alert as the form.
+  const handleGoogle = async (credential: string) => {
+    if (!onGoogleCredential) return
+    setSubmitError(null)
+    try {
+      await onGoogleCredential(credential)
+    } catch (cause: unknown) {
+      setSubmitError(cause instanceof Error ? cause.message : 'Could not sign in with Google. Please try again.')
     }
   }
 
@@ -77,6 +92,17 @@ export function Register({ onSubmit, onBackToLogin }: RegisterProps) {
             {isSubmitting ? 'Creating account…' : 'Create account'}
           </Button>
         </form>
+
+        {googleClientId && onGoogleCredential && (
+          <>
+            <div role="separator" className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
+              <span className="h-px flex-1 bg-border" />
+              or
+              <span className="h-px flex-1 bg-border" />
+            </div>
+            <GoogleSignInButton clientId={googleClientId} onCredential={handleGoogle} />
+          </>
+        )}
 
         <Button type="button" variant="link" className="mt-4 w-full text-sm" onClick={onBackToLogin}>
           Back to sign in

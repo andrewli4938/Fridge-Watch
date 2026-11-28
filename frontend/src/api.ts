@@ -246,3 +246,29 @@ export async function loginUser(email: string, password: string): Promise<string
   }
   return fields.access_token
 }
+
+const GOOGLE_FALLBACK_MESSAGE = 'Could not sign in with Google. Please try again.'
+
+// Trades the credential from Google's button for our own access token (US-1-T-15).
+// Every failure shows the same message: the person can only try again.
+export async function googleSignIn(credential: string): Promise<string> {
+  const baseUrl = import.meta.env.VITE_API_URL?.replace(/\/+$/, '')
+  if (!baseUrl) throw new Error(GOOGLE_FALLBACK_MESSAGE)
+
+  let response: Response
+  try {
+    response = await fetch(`${baseUrl}/auth/google`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential }),
+    })
+  } catch {
+    throw new Error(GOOGLE_FALLBACK_MESSAGE)
+  }
+
+  // A body that is not JSON becomes null, so the check below fails.
+  const body: unknown = await response.json().catch(() => null)
+  const token = body !== null && typeof body === 'object' ? (body as Record<string, unknown>).access_token : null
+  if (response.status !== 200 || typeof token !== 'string') throw new Error(GOOGLE_FALLBACK_MESSAGE)
+  return token
+}

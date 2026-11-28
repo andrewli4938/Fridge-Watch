@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 
+import { GoogleSignInButton } from '@/components/GoogleSignInButton'
 import { Button } from '@/components/ui/Button'
 
 interface LoginProps {
@@ -8,9 +9,14 @@ interface LoginProps {
   error?: string | null
   notice?: string | null
   initialEmail?: string
+  // Both set: show "Continue with Google" below the form (US-1-T-15).
+  googleClientId?: string
+  onGoogleCredential?: (credential: string) => Promise<void>
 }
 
-export function Login({ onSubmit, onCreateAccount, error = null, notice = null, initialEmail = '' }: LoginProps) {
+export function Login({
+  onSubmit, onCreateAccount, error = null, notice = null, initialEmail = '', googleClientId, onGoogleCredential,
+}: LoginProps) {
   const [email, setEmail] = useState(initialEmail)
   const [password, setPassword] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -27,6 +33,17 @@ export function Login({ onSubmit, onCreateAccount, error = null, notice = null, 
       setSubmitError(cause instanceof Error ? cause.message : 'Could not sign in. Please try again.')
     } finally {
       setIsSubmitting(false)
+    }
+  }
+
+  // A refused Google sign-in shows its message in the same alert as the form.
+  const handleGoogle = async (credential: string) => {
+    if (!onGoogleCredential) return
+    setSubmitError(null)
+    try {
+      await onGoogleCredential(credential)
+    } catch (cause: unknown) {
+      setSubmitError(cause instanceof Error ? cause.message : 'Could not sign in with Google. Please try again.')
     }
   }
 
@@ -82,6 +99,17 @@ export function Login({ onSubmit, onCreateAccount, error = null, notice = null, 
             {isSubmitting ? 'Signing in…' : 'Sign in'}
           </Button>
         </form>
+
+        {googleClientId && onGoogleCredential && (
+          <>
+            <div role="separator" className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
+              <span className="h-px flex-1 bg-border" />
+              or
+              <span className="h-px flex-1 bg-border" />
+            </div>
+            <GoogleSignInButton clientId={googleClientId} onCredential={handleGoogle} />
+          </>
+        )}
 
         <Button type="button" variant="link" className="mt-4 w-full text-sm" onClick={onCreateAccount}>
           Create an account

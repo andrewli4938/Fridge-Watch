@@ -83,37 +83,37 @@ description: "Task list for US-1-T-15: sign in with Google"
 
 ### Frontend tests (write first, see them fail)
 
-- [ ] T014 [P] [US1] In `frontend/src/api.test.ts`, add `describe('googleSignIn (US-1-T-15)')` with these tests:
+- [X] T014 [P] [US1] In `frontend/src/api.test.ts`, add `describe('googleSignIn (US-1-T-15)')` with these tests:
   - (a) `googleSignIn('cred')` POSTs to `http://api.test/auth/google` with headers `{'Content-Type': 'application/json'}` and body `JSON.stringify({ credential: 'cred' })`, and returns `access_token`.
   - (b) A network error, a `401`, a `500`, and a `200` without a string `access_token` each throw `'Could not sign in with Google. Please try again.'`.
-- [ ] T015 [P] [US1] Create `frontend/src/components/GoogleSignInButton.test.tsx`. It stubs `window.google = { accounts: { id: { initialize: vi.fn(), renderButton: vi.fn() } } }` before rendering and deletes it after. Write these tests:
+- [X] T015 [P] [US1] Create `frontend/src/components/GoogleSignInButton.test.tsx`. It stubs `window.google = { accounts: { id: { initialize: vi.fn(), renderButton: vi.fn() } } }` before rendering and deletes it after. Write these tests:
   - (a) `initialize` is called with `client_id: 'cid'` and a callback, and `renderButton` is called with the element `getByTestId('google-sign-in')` and `expect.objectContaining({ text: 'continue_with' })`.
   - (b) Calling the captured callback with `{ credential: 'abc' }` calls `onCredential('abc')` once.
   - (c) With `window.google` absent, the component adds exactly one `script[src="https://accounts.google.com/gsi/client"]`. Firing `error` on that script removes the container.
-- [ ] T016 [US1] In `frontend/src/App.test.tsx`, add `describe('Google sign-in (US-1-T-15)')`. It stubs `VITE_API_URL` and `VITE_GOOGLE_CLIENT_ID='cid'`, does `vi.resetModules()` and imports `App`, stubs `window.google` as in T015, and uses `fetchMock`. Write these tests:
+- [X] T016 [US1] In `frontend/src/App.test.tsx`, add `describe('Google sign-in (US-1-T-15)')`. It stubs `VITE_API_URL` and `VITE_GOOGLE_CLIENT_ID='cid'`, does `vi.resetModules()` and imports `App`, stubs `window.google` as in T015, and uses `fetchMock`. Write these tests:
   - (a) `US-1-T-15 continuing with Google on sign-in opens the inventory with the saved token`. Open Sign in and invoke the captured callback with `{ credential: 'cred' }`. The fetch to `/auth/google` answers `{ access_token: 'g-token', token_type: 'bearer' }` and `/items` answers `[]`. Assert the heading "My refrigerator" shows, the `/items` call has `Authorization: Bearer g-token`, and `localStorage['fridgewatch.accessToken'] === 'g-token'`.
   - (b) The same from Create account, with no "Account created" step in between.
   - (c) A `401` from `/auth/google` shows the `alert` "Could not sign in with Google. Please try again." and stays on the screen.
 
 ### Frontend implementation
 
-- [ ] T017 [P] [US1] In `frontend/src/api.ts`, add `googleSignIn(credential: string): Promise<string>`, with `const GOOGLE_FALLBACK_MESSAGE = 'Could not sign in with Google. Please try again.'`. Follow `loginUser`'s structure: base URL check, `fetch` in `try`, `response.json().catch(() => null)`, `status !== 200` or a non-string `access_token` throws the fallback, and return `access_token`.
-- [ ] T018 [P] [US1] Create `frontend/src/components/GoogleSignInButton.tsx`, exporting `GoogleSignInButton({ clientId, onCredential })`.
+- [X] T017 [P] [US1] In `frontend/src/api.ts`, add `googleSignIn(credential: string): Promise<string>`, with `const GOOGLE_FALLBACK_MESSAGE = 'Could not sign in with Google. Please try again.'`. Follow `loginUser`'s structure: base URL check, `fetch` in `try`, `response.json().catch(() => null)`, `status !== 200` or a non-string `access_token` throws the fallback, and return `access_token`.
+- [X] T018 [P] [US1] Create `frontend/src/components/GoogleSignInButton.tsx`, exporting `GoogleSignInButton({ clientId, onCredential })`.
   - Hold the latest `onCredential` in a ref, so the callback never goes stale.
   - In `useEffect`, when `window.google?.accounts?.id` is missing, append the GSI `<script async>` only if none exists, and listen for `load` and `error`. On ready, call `initialize({ client_id: clientId, callback: (response) => onCredentialRef.current(response.credential) })` and `renderButton(containerRef.current, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', shape: 'pill', width: containerRef.current.offsetWidth || 320 })`.
   - On script `error`, set a `failed` state and render `null`.
   - Otherwise render `<div ref={containerRef} data-testid="google-sign-in" className="flex justify-center" />`.
   - Declare the minimal `window.google` type in the same file, using no `any`.
-- [ ] T019 [US1] In `frontend/src/pages/Login.tsx` and `frontend/src/pages/Register.tsx`:
+- [X] T019 [US1] In `frontend/src/pages/Login.tsx` and `frontend/src/pages/Register.tsx`:
   - Add the optional props `googleClientId?: string` and `onGoogleCredential?: (credential: string) => Promise<void>`.
   - When both are set, render after the `</form>`: a divider `<div className="my-5 flex items-center gap-3 text-xs text-muted-foreground" role="separator"><span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" /></div>`, then `<GoogleSignInButton clientId={googleClientId} onCredential={handleGoogle} />`.
   - `handleGoogle` clears `submitError`, awaits `onGoogleCredential(credential)`, and on rejection calls `setSubmitError(message)`. The existing `alert` shows it.
   - Change nothing when either prop is missing.
-- [ ] T020 [US1] In `frontend/src/App.tsx`:
+- [X] T020 [US1] In `frontend/src/App.tsx`:
   - Read `const googleClientId = isPreview ? '' : (import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '')`.
   - Extract the post-login steps from Login's `onSubmit` into `const finishSignIn = (newToken: string) => { saveToken(newToken); setToken(newToken); setNotice(null); setPrefillEmail(''); setIsLoading(true); setIsLoggedIn(true) }`. Use it in Login's `onSubmit`, with no behaviour change, and in a new `const handleGoogleCredential = async (credential: string) => finishSignIn(await googleSignIn(credential))`.
   - Pass `googleClientId={googleClientId || undefined}` and `onGoogleCredential={handleGoogleCredential}` to both `Login` and `Register`.
-- [ ] T021 [US1] Run `npx vitest run src/api.test.ts src/components/GoogleSignInButton.test.tsx src/App.test.tsx src/pages` in `frontend/`. T014–T016 should pass, with no new failures.
+- [X] T021 [US1] Run `npx vitest run src/api.test.ts src/components/GoogleSignInButton.test.tsx src/App.test.tsx src/pages` in `frontend/`. T014–T016 should pass, with no new failures.
 
 **Checkpoint**: A new user can sign up with Google end to end, against the stubs.
 
