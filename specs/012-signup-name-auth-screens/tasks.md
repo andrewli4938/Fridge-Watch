@@ -149,7 +149,7 @@ description: "Task list for US-1-T-14: name at sign-up and account screen tidy-u
 
 ## Phase 6: Polish & Cross-Cutting
 
-- [ ] T023 In `frontend/`, run `npm run lint && npm run typecheck && npx vitest run && npm run build` and fix only what this task caused.
+- [X] T023 In `frontend/`, run `npm run lint && npm run typecheck && npx vitest run && npm run build` and fix only what this task caused.
 - [ ] T024 Run the manual checks in `specs/012-signup-name-auth-screens/quickstart.md`: steps 1–8 in dev tools at 390 × 844, and steps 4 and 6–7 in iPhone Safari.
 - [ ] T025 Before opening the PR, tell Rin in the group chat that `signOut` in `frontend/src/App.tsx` now sends Log out to welcome and leaves the 401 path to them, so whoever merges second resolves the one-line conflict.
 
