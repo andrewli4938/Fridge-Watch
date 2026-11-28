@@ -151,11 +151,11 @@ description: "Task list for US-1-T-15: sign in with Google"
 
 ### Tests (write first; they may already pass because of T019 and T020, so check that each fails when the flag check is removed)
 
-- [ ] T027 [P] [US3] In `frontend/src/App.test.tsx` `describe('Google sign-in (US-1-T-15)')`, add these tests:
+- [X] T027 [P] [US3] In `frontend/src/App.test.tsx` `describe('Google sign-in (US-1-T-15)')`, add these tests:
   - (a) `US-1-T-15 with no Google client ID neither account screen shows Google`. Stub `VITE_GOOGLE_CLIENT_ID=''`, open Sign in and then Create account, and assert there is no `getByTestId('google-sign-in')`, no `separator`, and no `script[src*="accounts.google.com"]` in `document`.
   - (b) `US-1-T-15 with a client ID both account screens show the or divider and the Google button`.
-- [ ] T028 [P] [US3] In `frontend/src/pages/Login.test.tsx` and `frontend/src/pages/Register.test.tsx`, add `US-1-T-15 renders no Google section without Google props`, which checks the existing renders have no `separator` and no `google-sign-in`.
-- [ ] T029 [US3] Run `npx vitest run src/App.test.tsx src/pages` in `frontend/`. T027 and T028 should pass. Temporarily make `googleClientId` always `'cid'` in `App.tsx` and confirm T027 (a) fails, then revert.
+- [X] T028 [P] [US3] In `frontend/src/pages/Login.test.tsx` and `frontend/src/pages/Register.test.tsx`, add `US-1-T-15 renders no Google section without Google props`, which checks the existing renders have no `separator` and no `google-sign-in`.
+- [X] T029 [US3] Run `npx vitest run src/App.test.tsx src/pages` in `frontend/`. T027 and T028 should pass. Temporarily make `googleClientId` always `'cid'` in `App.tsx` and confirm T027 (a) fails, then revert.
 
 **Checkpoint**: The release is safe with the feature switched off.
 

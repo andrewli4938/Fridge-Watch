@@ -28,3 +28,12 @@ describe('Login (US-1-T-9)', () => {
     expect(screen.getByLabelText('Password')).toHaveValue('')
   })
 })
+
+describe('Login without Google (US-1-T-15)', () => {
+  it('US-1-T-15 AC10 renders no Google section without Google props', () => {
+    render(<Login onSubmit={vi.fn()} onCreateAccount={vi.fn()} />)
+
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('google-sign-in')).not.toBeInTheDocument()
+  })
+})

@@ -55,3 +55,12 @@ describe('Register (US-1-T-9)', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('Register without Google (US-1-T-15)', () => {
+  it('US-1-T-15 AC10 renders no Google section without Google props', () => {
+    render(<Register onSubmit={vi.fn()} onBackToLogin={vi.fn()} />)
+
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('google-sign-in')).not.toBeInTheDocument()
+  })
+})

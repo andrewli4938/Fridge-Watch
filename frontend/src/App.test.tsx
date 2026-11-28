@@ -1114,6 +1114,35 @@ describe('Google sign-in (US-1-T-15)', () => {
     expect(screen.queryByText('Account created. Sign in to continue.')).not.toBeInTheDocument()
   })
 
+  it('US-1-T-15 AC10 with no Google client ID neither account screen shows Google', () => {
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', '')
+    // No stub Google either, so showing the button would add Google's script to the page.
+    delete (window as TestWindow).google
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(screen.queryByTestId('google-sign-in')).not.toBeInTheDocument()
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Create an account' }))
+    expect(screen.getByRole('heading', { name: 'Create your account' })).toBeInTheDocument()
+    expect(screen.queryByTestId('google-sign-in')).not.toBeInTheDocument()
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument()
+
+    expect(document.querySelector('script[src*="accounts.google.com"]')).toBeNull()
+    expect(googleId.initialize).not.toHaveBeenCalled()
+  })
+
+  it('US-1-T-15 AC10 with a client ID both account screens show the or divider and the Google button', () => {
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(screen.getByRole('separator')).toHaveTextContent('or')
+    expect(screen.getByTestId('google-sign-in')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Create an account' }))
+    expect(screen.getByRole('separator')).toHaveTextContent('or')
+    expect(screen.getByTestId('google-sign-in')).toBeInTheDocument()
+  })
+
   it('US-1-T-15 AC9 a refused Google sign-in shows the message and stays on the screen', async () => {
     fetchMock.mockResolvedValueOnce(reply({ detail: 'Could not verify Google sign-in.' }, 401))
     render(<App />)
