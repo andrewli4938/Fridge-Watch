@@ -83,6 +83,12 @@ export function App() {
     return () => controller.abort()
   }, [isLoggedIn, isPreview, requestNumber, token, handleUnauthorized])
 
+  // "Back to welcome" on sign-in or create account; a notice like "Account created" is not carried back.
+  const showWelcome = () => {
+    setNotice(null)
+    setView('welcome')
+  }
+
   if (!isLoggedIn && view === 'register') {
     return (
       <>
@@ -95,6 +101,7 @@ export function App() {
             setView('login')
           }}
           onBackToLogin={() => setView('login')}
+          onBack={showWelcome}
         />
         <AddToHomeScreenHint visible={showInstallHint} />
       </>
@@ -133,6 +140,7 @@ export function App() {
             setNotice(null)
             setView('register')
           }}
+          onBack={showWelcome}
           notice={notice}
           initialEmail={prefillEmail}
         />

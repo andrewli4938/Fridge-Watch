@@ -78,28 +78,28 @@ description: "Task list for US-1-T-14: name at sign-up and account screen tidy-u
 
 ### Tests for User Story 2 (write first, see them fail)
 
-- [ ] T009 [P] [US2] In `frontend/src/pages/Register.test.tsx`, add `US-1-T-14` tests:
+- [X] T009 [P] [US2] In `frontend/src/pages/Register.test.tsx`, add `US-1-T-14` tests:
   - (a) The button `Back to welcome` calls `onBack` once.
   - (b) An `img` with `src="/logo.svg"` and `alt=""` is shown.
   - (c) The Name, Email and Password inputs each have the classes `text-base` and `h-12`. These are 16px text, which prevents iOS zoom, and 48px height.
   - (d) Email has `autocapitalize="none"`.
 
   Add `onBack={vi.fn()}` to the existing US-1-T-9 renders in this file, because the prop is now required. Change only that; don't touch their assertions.
-- [ ] T010 [P] [US2] In `frontend/src/pages/Login.test.tsx`, add the same four `US-1-T-14` tests for Login, with inputs Email and Password. Add `onBack={vi.fn()}` to the existing renders, and change only that.
-- [ ] T011 [US2] In `frontend/src/App.test.tsx`, add `it('US-1-T-14 Back on sign-in and on create account returns to the welcome page')`. From welcome, choose Sign in, then `Back to welcome`, and check the welcome heading "Know what’s fresh. Use what you have." shows. Repeat from Create account.
+- [X] T010 [P] [US2] In `frontend/src/pages/Login.test.tsx`, add the same four `US-1-T-14` tests for Login, with inputs Email and Password. Add `onBack={vi.fn()}` to the existing renders, and change only that.
+- [X] T011 [US2] In `frontend/src/App.test.tsx`, add `it('US-1-T-14 Back on sign-in and on create account returns to the welcome page')`. From welcome, choose Sign in, then `Back to welcome`, and check the welcome heading "Know what’s fresh. Use what you have." shows. Repeat from Create account.
 
 ### Implementation for User Story 2
 
-- [ ] T012 [US2] In `frontend/src/pages/Register.tsx`:
+- [X] T012 [US2] In `frontend/src/pages/Register.tsx`:
   - Add the prop `onBack: () => void`.
   - At the top of the card, add `<Button type="button" variant="ghost" className="-ml-2 mb-4 h-11" onClick={onBack} aria-label="Back to welcome"><ArrowLeft aria-hidden="true" />Back</Button>`, with `ArrowLeft` from `lucide-react`.
   - Above the "FridgeWatch" line, add `<img src="/logo.svg" alt="" className="mb-4 h-12 w-auto" />`.
   - On every input, change `h-11` to `h-12` and `text-sm` to `text-base`.
   - Make the submit button `h-12 text-base`.
   - On Email, add `autoCapitalize="none"` and `spellCheck={false}`.
-- [ ] T013 [P] [US2] In `frontend/src/pages/Login.tsx`, make the same changes as T012: an `onBack` prop, the Back button, the logo, `h-12 text-base` inputs and submit, and Email `autoCapitalize="none"` and `spellCheck={false}`. Keep the labels "Email" and "Password", the button "Sign in" and the link "Create an account".
-- [ ] T014 [US2] In `frontend/src/App.tsx`, pass `onBack={() => { setNotice(null); setView('welcome') }}` to both `Login` and `Register`.
-- [ ] T015 [US2] Run `npx vitest run src/pages src/App.test.tsx` in `frontend/`. T009–T011 should pass and so should the existing US-1-T-9 and US-1-T-10 page tests.
+- [X] T013 [P] [US2] In `frontend/src/pages/Login.tsx`, make the same changes as T012: an `onBack` prop, the Back button, the logo, `h-12 text-base` inputs and submit, and Email `autoCapitalize="none"` and `spellCheck={false}`. Keep the labels "Email" and "Password", the button "Sign in" and the link "Create an account".
+- [X] T014 [US2] In `frontend/src/App.tsx`, pass `onBack={() => { setNotice(null); setView('welcome') }}` to both `Login` and `Register`.
+- [X] T015 [US2] Run `npx vitest run src/pages src/App.test.tsx` in `frontend/`. T009–T011 should pass and so should the existing US-1-T-9 and US-1-T-10 page tests.
 
 **Checkpoint**: Both account screens follow the redesign. US1 still works.
 

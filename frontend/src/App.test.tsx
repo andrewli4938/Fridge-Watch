@@ -1084,3 +1084,22 @@ describe('food entry navigation', () => {
   })
 
 })
+
+describe('account screens (US-1-T-14)', () => {
+  const welcomeHeading = () => screen.getByRole('heading', { name: 'Know what’s fresh. Use what you have.' })
+
+  it('US-1-T-14 AC6 Back on sign-in and on create account returns to the welcome page', () => {
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(screen.getByLabelText('Email')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to welcome' }))
+    expect(welcomeHeading()).toBeInTheDocument()
+    expect(screen.queryByLabelText('Email')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
+    expect(screen.getByLabelText('Name (optional)')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to welcome' }))
+    expect(welcomeHeading()).toBeInTheDocument()
+  })
+})
