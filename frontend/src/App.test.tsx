@@ -37,7 +37,7 @@ const milk: FoodItem = {
   id: 1, name: 'Milk', category: 'fridge', printed_expiration_date: '2026-12-01',
   opened_date: null, shelf_life_days: 3, effective_expiration_date: '2026-12-01', status: 'fresh',
 }
-const soup: FoodItem = { ...milk, id: 2, name: 'Soup', category: 'unknown' }
+const soup: FoodItem = { ...milk, id: 2, name: 'Soup', category: 'fridge' }
 const peas: FoodItem = { ...milk, id: 3, name: 'Peas', category: 'freezer' }
 const opened: FoodItem = {
   ...milk, opened_date: '2026-11-18', effective_expiration_date: '2026-11-21', status: 'expiring_soon',
@@ -52,6 +52,9 @@ function deferredResponse() {
   return { promise, resolve }
 }
 async function signIn() {
+  if (!screen.queryByLabelText('Email')) {
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+  }
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'demo@example.com' } })
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'demo' } })
   fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
@@ -237,7 +240,7 @@ describe('App registration flow (US-1-T-9)', () => {
     } as unknown as Response)
 
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Create an account' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'Sam@Example.com' } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password123' } })
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
@@ -267,7 +270,7 @@ describe('App registration flow (US-1-T-9)', () => {
     ) as unknown as Response)
 
     render(<App />)
-    fireEvent.click(screen.getByRole('button', { name: 'Create an account' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'sam@example.com' } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password123' } })
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
@@ -322,6 +325,9 @@ describe('App sign-in (US-1-T-10)', () => {
   }
 
   function signIn(email = 'sam@example.com', password = 'password123') {
+    if (!screen.queryByLabelText('Email')) {
+      fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    }
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: email } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: password } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
@@ -552,6 +558,7 @@ describe('App token checks (US-1-T-11)', () => {
     fetchMock.mockResolvedValueOnce(refused())
     render(<App />)
 
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'demo@example.com' } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'demo' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
@@ -598,6 +605,7 @@ describe('App token checks (US-1-T-11)', () => {
     fetchMock.mockResolvedValueOnce(reply({ access_token: 'def', token_type: 'bearer' }))
     fetchMock.mockResolvedValueOnce(reply([milk]))
     render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'demo@example.com' } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'demo' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
@@ -797,6 +805,52 @@ describe('App staying signed in (US-1-T-12)', () => {
   })
 })
 
+describe('App welcome navigation (US-16-T-1)', () => {
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', 'http://api.test')
+    vi.stubGlobal('fetch', fetchMock)
+    fetchMock.mockReset()
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  it('US-16-T-1 AC1 opens signed-out on welcome without requesting inventory', () => {
+    render(<App />)
+
+    expect(screen.getByRole('heading', { name: 'Know what’s fresh. Use what you have.' })).toBeVisible()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('US-16-T-1 AC2 opens the existing sign-in and create-account screens', () => {
+    const { unmount } = render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeVisible()
+
+    unmount()
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
+    expect(screen.getByRole('heading', { name: 'Create your account' })).toBeVisible()
+  })
+
+  it('US-16-T-1 AC3 skips welcome when a saved token opens the inventory', () => {
+    localStorage.setItem('fridgewatch.accessToken', 'saved')
+    fetchMock.mockReturnValueOnce(deferredResponse().promise)
+
+    render(<App />)
+
+    expect(screen.getByRole('heading', { name: 'My refrigerator' })).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Know what’s fresh. Use what you have.' })).not.toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith('http://api.test/items', expect.objectContaining({
+      headers: { Authorization: 'Bearer saved' },
+    }))
+  })
+})
+
 describe('food entry navigation', () => {
   const savedItem = {
     id: 10, name: 'Existing milk', category: 'fridge', food_type: 'dairy', barcode: null,
@@ -818,6 +872,7 @@ describe('food entry navigation', () => {
     vi.resetModules()
     const { App } = await import('@/App')
     render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'demo@example.com' } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password123' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
@@ -851,12 +906,12 @@ describe('food entry navigation', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
-  it('US-9-T-7 AC2 opens manual entry with Unknown storage and cancels without saving', async () => {
+  it('US-9-T-7 AC2 opens manual entry with Fridge storage and cancels without saving', async () => {
     await openInventory()
     enterManually()
     const storage = screen.getByLabelText('Storage location')
-    expect(storage).toHaveValue('unknown')
-    expect(within(storage).getAllByRole('option').map((option) => option.textContent)).toEqual(['Unknown', 'Fridge', 'Freezer'])
+    expect(storage).toHaveValue('fridge')
+    expect(within(storage).getAllByRole('option').map((option) => option.textContent)).toEqual(['Fridge', 'Freezer'])
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledTimes(2)
@@ -968,6 +1023,38 @@ describe('food entry navigation', () => {
     expect(screen.getByRole('button', { name: 'Existing milk' })).toBeVisible()
     expect(fetchMock.mock.calls[3][0]).toBe('http://api.test/items/batch')
     expect(fetchMock.mock.calls[3][1]?.headers).toMatchObject({ Authorization: 'Bearer abc' })
+  })
+
+  it('US-15-T-1 AC4 renders only Fridge and Freezer sections while keeping Unknown status badge', async () => {
+    vi.stubEnv('VITE_API_URL', 'http://api.test')
+    vi.stubGlobal('fetch', fetchMock)
+    fetchMock.mockResolvedValueOnce(reply({ access_token: 'abc', token_type: 'bearer' }))
+    fetchMock.mockResolvedValueOnce(reply([
+      { ...savedItem, effective_expiration_date: null, status: 'unknown' },
+      { ...savedItem, id: 2, name: 'Peas', category: 'freezer' },
+    ]))
+    vi.resetModules()
+    const { App } = await import('@/App')
+    render(<App />)
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'demo@example.com' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password123' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await screen.findByRole('button', { name: 'Existing milk' })
+
+    expect(screen.getByRole('button', { name: 'Toggle Fridge category' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Toggle Freezer category' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Toggle Unknown category' })).not.toBeInTheDocument()
+    const row = screen.getByRole('button', { name: 'Existing milk' }).closest('tr')!
+    expect(within(row).getByText('No date')).toBeVisible()
+    expect(within(row).getByText('Unknown')).toBeVisible()
+  })
+
+  it('US-15-T-1 AC5 manual AddFoodDialog defaults to fridge and omits Unknown', async () => {
+    await openInventory()
+    enterManually()
+    const storage = screen.getByLabelText('Storage location') as HTMLSelectElement
+    expect(storage).toHaveValue('fridge')
+    expect(Array.from(storage.options).map((option) => option.value)).toEqual(['fridge', 'freezer'])
   })
 
 })

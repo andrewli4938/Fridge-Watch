@@ -216,3 +216,44 @@ describe('401 handling (US-1-T-11)', () => {
     await expect(deleteItem(1)).rejects.not.toBeInstanceOf(UnauthorizedError)
   })
 })
+
+describe('category validation (US-15-T-1)', () => {
+  const originalFetch = globalThis.fetch
+
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', 'http://api.test')
+  })
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch
+    vi.unstubAllEnvs()
+  })
+
+  it('US-15-T-1 AC6 rejects responses with unknown storage category', async () => {
+    const unknownCategoryItem = {
+      id: 1,
+      name: 'Soup',
+      category: 'unknown',
+      printed_expiration_date: null,
+      opened_date: null,
+      shelf_life_days: null,
+      effective_expiration_date: null,
+      status: 'unknown',
+    }
+    globalThis.fetch = vi.fn().mockResolvedValue(mockResponse(201, unknownCategoryItem))
+    await expect(
+      createItem({
+        name: 'Soup',
+        category: 'fridge',
+        food_type: null,
+        barcode: null,
+        printed_expiration_date: null,
+        opened_date: null,
+        shelf_life_days: null,
+      }),
+    ).rejects.toThrow('The inventory service returned an unexpected response.')
+
+    globalThis.fetch = vi.fn().mockResolvedValue(mockResponse(200, unknownCategoryItem))
+    await expect(markItemOpened(1)).rejects.toThrow('The inventory service returned an unexpected response.')
+  })
+})

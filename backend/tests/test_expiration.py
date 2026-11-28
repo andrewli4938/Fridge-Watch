@@ -13,7 +13,7 @@ class MockFoodItem:
 
     def __init__(
         self,
-        category: str = "unknown",
+        category: str = "fridge",
         food_type: str | None = None,
         printed_expiration_date: date | None = None,
         opened_date: date | None = None,
@@ -78,7 +78,7 @@ class TestExpirationCalculation(unittest.TestCase):
 
         # Sub-case: when shelf_life_days is None (uses food_type after_opening_days)
         item_default_after_opening = MockFoodItem(
-            category="unknown",
+            category="fridge",
             food_type="leftovers",
             printed_expiration_date=None,
             opened_date=date(2026, 11, 5),
@@ -200,6 +200,22 @@ class TestExpirationCalculation(unittest.TestCase):
             today=date(2026, 11, 1),
         )
         self.assertEqual(status, "fresh")
+
+    def test_US_15_T_1_AC3_fridge_and_omitted_category_rules_and_unknown_status(self):
+        """US-15-T-1 AC3: Omitted category uses fridge rules and null effective date stays 'unknown' status."""
+        omitted_date = calculate_effective_expiration_date(
+            category=None,
+            food_type="dairy",
+            created_at=date(2026, 11, 1),
+        )
+        self.assertEqual(
+            omitted_date,
+            date(2026, 11, 1) + timedelta(days=DEFAULT_SHELF_LIFE["dairy"]["fridge_days"]),
+        )
+        self.assertEqual(
+            calculate_status(effective_expiration_date=None, today=date(2026, 11, 1)),
+            "unknown",
+        )
 
 
 if __name__ == "__main__":

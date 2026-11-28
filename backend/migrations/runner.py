@@ -14,6 +14,7 @@ from sqlalchemy.engine import Connection, Engine
 
 MIGRATION_VERSION = "0001_add_product_barcode_schema"
 USER_NAME_MIGRATION_VERSION = "0002_add_user_name"
+REMOVE_UNKNOWN_MIGRATION_VERSION = "0003_remove_unknown_category"
 
 _migration_metadata = MetaData()
 _schema_migrations = Table(
@@ -79,6 +80,30 @@ def _apply_user_name_migration(
     )
 
 
+def _apply_remove_unknown_category_migration(
+    connection: Connection, applied_versions: set[str]
+) -> None:
+    """Move any existing 'unknown' food items to 'fridge'."""
+    if REMOVE_UNKNOWN_MIGRATION_VERSION in applied_versions:
+        return
+
+    inspector = inspect(connection)
+    if not inspector.has_table("food_items"):
+        return
+
+    existing_columns = {
+        column["name"] for column in inspector.get_columns("food_items")
+    }
+    if "category" in existing_columns:
+        connection.execute(
+            text("UPDATE food_items SET category = 'fridge' WHERE LOWER(category) = 'unknown'")
+        )
+
+    connection.execute(
+        _schema_migrations.insert().values(version=REMOVE_UNKNOWN_MIGRATION_VERSION)
+    )
+
+
 def run_migrations(engine: Engine) -> None:
     """Apply pending versioned schema updates once."""
     with engine.begin() as connection:
@@ -88,3 +113,4 @@ def run_migrations(engine: Engine) -> None:
         )
         _apply_product_barcode_migration(connection, applied_versions)
         _apply_user_name_migration(connection, applied_versions)
+        _apply_remove_unknown_category_migration(connection, applied_versions)

@@ -11,24 +11,20 @@ import type { FoodItem, NewFoodItem } from '@/types/foodItem'
 function partitionItemsByCategory(items: FoodItem[]): {
   fridge: FoodItem[]
   freezer: FoodItem[]
-  unknown: FoodItem[]
 } {
   const fridge: FoodItem[] = []
   const freezer: FoodItem[] = []
-  const unknown: FoodItem[] = []
 
   for (const item of items) {
     const category = item.category?.toLowerCase()
-    if (category === 'fridge') {
-      fridge.push(item)
-    } else if (category === 'freezer') {
+    if (category === 'freezer') {
       freezer.push(item)
     } else {
-      unknown.push(item)
+      fridge.push(item)
     }
   }
 
-  return { fridge, freezer, unknown }
+  return { fridge, freezer }
 }
 
 interface InventoryListProps {
@@ -49,7 +45,7 @@ export function InventoryList({
 }: InventoryListProps) {
   const [entryView, setEntryView] = useState<'inventory' | 'choice' | 'manual'>('inventory')
 
-  const { fridge, freezer, unknown } = partitionItemsByCategory(items)
+  const { fridge, freezer } = partitionItemsByCategory(items)
 
   return (
     <main className="mx-auto w-full max-w-3xl px-5 py-10 sm:px-8 sm:py-16">
@@ -91,12 +87,6 @@ export function InventoryList({
               categoryKey="freezer"
               title="Freezer"
               items={freezer}
-              renderItemAction={renderItemAction}
-            />
-            <CategorySection
-              categoryKey="unknown"
-              title="Unknown"
-              items={unknown}
               renderItemAction={renderItemAction}
             />
           </div>

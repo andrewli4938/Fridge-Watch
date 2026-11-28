@@ -74,7 +74,7 @@ def calculate_effective_expiration_date(
         created_at = getattr(item, "created_at", created_at)
 
     current_date = today or date.today()
-    category_str = (category or "unknown").lower().strip()
+    category_str = (category or "fridge").lower().strip()
     food_type_str = food_type.lower().strip() if food_type else None
 
     # Determine the date the item entered inventory
@@ -90,7 +90,7 @@ def calculate_effective_expiration_date(
         freezer_days = DEFAULT_SHELF_LIFE[food_type_str]["freezer_days"]
         return added_date + timedelta(days=freezer_days)
 
-    # Rule 2: For Fridge and Unknown items, take the earliest of known dates
+    # Rule 2: For Fridge items, take the earliest of known dates
     opened_expiration: date | None = None
     if opened_date is not None:
         days_after_opening = (
