@@ -15,6 +15,7 @@ from sqlalchemy.engine import Connection, Engine
 MIGRATION_VERSION = "0001_add_product_barcode_schema"
 USER_NAME_MIGRATION_VERSION = "0002_add_user_name"
 REMOVE_UNKNOWN_MIGRATION_VERSION = "0003_remove_unknown_category"
+EXPIRATION_OVERRIDE_MIGRATION_VERSION = "0004_add_expiration_override_date"
 
 _migration_metadata = MetaData()
 _schema_migrations = Table(
@@ -104,6 +105,35 @@ def _apply_remove_unknown_category_migration(
     )
 
 
+def _apply_expiration_override_migration(
+    connection: Connection, applied_versions: set[str]
+) -> None:
+    """Add the nullable manual expiration override to existing food items."""
+    if EXPIRATION_OVERRIDE_MIGRATION_VERSION in applied_versions:
+        return
+
+    inspector = inspect(connection)
+    if not inspector.has_table("food_items"):
+        return
+
+    existing_columns = {
+        column["name"] for column in inspector.get_columns("food_items")
+    }
+    if "expiration_override_date" not in existing_columns:
+        connection.execute(
+            text(
+                "ALTER TABLE food_items "
+                "ADD COLUMN expiration_override_date DATE"
+            )
+        )
+
+    connection.execute(
+        _schema_migrations.insert().values(
+            version=EXPIRATION_OVERRIDE_MIGRATION_VERSION
+        )
+    )
+
+
 def run_migrations(engine: Engine) -> None:
     """Apply pending versioned schema updates once."""
     with engine.begin() as connection:
@@ -114,3 +144,4 @@ def run_migrations(engine: Engine) -> None:
         _apply_product_barcode_migration(connection, applied_versions)
         _apply_user_name_migration(connection, applied_versions)
         _apply_remove_unknown_category_migration(connection, applied_versions)
+        _apply_expiration_override_migration(connection, applied_versions)

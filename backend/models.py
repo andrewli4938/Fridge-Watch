@@ -22,6 +22,7 @@ class FoodItem(Base):
     printed_expiration_date = Column(Date, nullable=True)
     opened_date = Column(Date, nullable=True)
     shelf_life_days = Column(Integer, nullable=True)
+    expiration_override_date = Column(Date, nullable=True)
     created_at = Column(DateTime, nullable=False, server_default=func.now())
     food_type = Column(String, nullable=True)
     barcode = Column(String, nullable=True)
