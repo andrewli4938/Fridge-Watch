@@ -1,13 +1,17 @@
 import { useState, type FormEvent } from 'react'
+import { ArrowLeft } from 'lucide-react'
 
 import { Button } from '@/components/ui/Button'
 
 interface RegisterProps {
-  onSubmit: (email: string, password: string) => Promise<void>
+  onSubmit: (email: string, password: string, name: string) => Promise<void>
   onBackToLogin: () => void
+  // Returns to the welcome page.
+  onBack: () => void
 }
 
-export function Register({ onSubmit, onBackToLogin }: RegisterProps) {
+export function Register({ onSubmit, onBackToLogin, onBack }: RegisterProps) {
+  const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -20,10 +24,10 @@ export function Register({ onSubmit, onBackToLogin }: RegisterProps) {
     setIsSubmitting(true)
 
     try {
-      // Send what was typed; the server trims and lowercases the email.
-      await onSubmit(email, password)
+      // Send what was typed; the server trims both, lowercases the email, and stores a blank name as null.
+      await onSubmit(email, password, name)
     } catch (cause: unknown) {
-      // The email field is left as typed so the user can fix it and try again.
+      // Every field is left as typed so the user can fix it and try again.
       setSubmitError(cause instanceof Error ? cause.message : 'Could not create your account. Please try again.')
     } finally {
       setIsSubmitting(false)
@@ -33,7 +37,14 @@ export function Register({ onSubmit, onBackToLogin }: RegisterProps) {
   return (
     <main className="flex min-h-screen items-center justify-center px-5 py-12">
       <section className="w-full max-w-md rounded-2xl border bg-card p-7 shadow-sm sm:p-9" aria-labelledby="register-heading">
+        <Button type="button" variant="ghost" className="-ml-2 mb-4 h-11 px-2" onClick={onBack} aria-label="Back to welcome">
+          <ArrowLeft aria-hidden="true" />
+          Back
+        </Button>
+
         <div className="mb-8">
+          {/* Decorative: the "FridgeWatch" text below names the app. Same file as the welcome page's logo. */}
+          <img src="/logo.svg" alt="" className="mb-4 h-12 w-auto" />
           <p className="mb-2 text-sm font-medium text-muted-foreground">FridgeWatch</p>
           <h1 id="register-heading" className="text-3xl font-semibold tracking-tight">Create your account</h1>
           <p className="mt-2 text-sm text-muted-foreground">Use your email and a password of at least 8 characters.</p>
@@ -42,15 +53,33 @@ export function Register({ onSubmit, onBackToLogin }: RegisterProps) {
         {/* noValidate: the server's messages are shown instead of the browser's popups. */}
         <form className="space-y-5" onSubmit={handleSubmit} noValidate>
           <div className="space-y-2">
+            <label htmlFor="register-name" className="text-sm font-medium">Name (optional)</label>
+            <input
+              id="register-name"
+              name="name"
+              type="text"
+              autoComplete="name"
+              autoCapitalize="words"
+              enterKeyHint="next"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              className="h-12 w-full rounded-lg border bg-background px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              placeholder="What should we call you?"
+            />
+          </div>
+
+          <div className="space-y-2">
             <label htmlFor="register-email" className="text-sm font-medium">Email</label>
             <input
               id="register-email"
               name="email"
               type="email"
               autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              className="h-11 w-full rounded-lg border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-12 w-full rounded-lg border bg-background px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring"
               placeholder="you@example.com"
             />
           </div>
@@ -64,7 +93,7 @@ export function Register({ onSubmit, onBackToLogin }: RegisterProps) {
               autoComplete="new-password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className="h-11 w-full rounded-lg border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-12 w-full rounded-lg border bg-background px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring"
               placeholder="At least 8 characters"
             />
           </div>
@@ -73,7 +102,7 @@ export function Register({ onSubmit, onBackToLogin }: RegisterProps) {
             <p role="alert" className="text-sm text-destructive">{submitError}</p>
           )}
 
-          <Button type="submit" className="h-11 w-full text-sm" disabled={isSubmitting}>
+          <Button type="submit" className="h-12 w-full text-base" disabled={isSubmitting}>
             {isSubmitting ? 'Creating account…' : 'Create account'}
           </Button>
         </form>

@@ -1,16 +1,19 @@
 import { useState, type FormEvent } from 'react'
+import { ArrowLeft } from 'lucide-react'
 
 import { Button } from '@/components/ui/Button'
 
 interface LoginProps {
   onSubmit: (email: string, password: string) => Promise<void>
   onCreateAccount: () => void
+  // Returns to the welcome page.
+  onBack: () => void
   error?: string | null
   notice?: string | null
   initialEmail?: string
 }
 
-export function Login({ onSubmit, onCreateAccount, error = null, notice = null, initialEmail = '' }: LoginProps) {
+export function Login({ onSubmit, onCreateAccount, onBack, error = null, notice = null, initialEmail = '' }: LoginProps) {
   const [email, setEmail] = useState(initialEmail)
   const [password, setPassword] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -33,7 +36,14 @@ export function Login({ onSubmit, onCreateAccount, error = null, notice = null, 
   return (
     <main className="flex min-h-screen items-center justify-center px-5 py-12">
       <section className="w-full max-w-md rounded-2xl border bg-card p-7 shadow-sm sm:p-9" aria-labelledby="login-heading">
+        <Button type="button" variant="ghost" className="-ml-2 mb-4 h-11 px-2" onClick={onBack} aria-label="Back to welcome">
+          <ArrowLeft aria-hidden="true" />
+          Back
+        </Button>
+
         <div className="mb-8">
+          {/* Decorative: the "FridgeWatch" text below names the app. Same file as the welcome page's logo. */}
+          <img src="/logo.svg" alt="" className="mb-4 h-12 w-auto" />
           <p className="mb-2 text-sm font-medium text-muted-foreground">FridgeWatch</p>
           <h1 id="login-heading" className="text-3xl font-semibold tracking-tight">Welcome back</h1>
           <p className="mt-2 text-sm text-muted-foreground">Sign in to see what’s in your refrigerator.</p>
@@ -51,10 +61,12 @@ export function Login({ onSubmit, onCreateAccount, error = null, notice = null, 
               name="email"
               type="email"
               autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
               required
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              className="h-11 w-full rounded-lg border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-12 w-full rounded-lg border bg-background px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring"
               placeholder="you@example.com"
             />
           </div>
@@ -69,7 +81,7 @@ export function Login({ onSubmit, onCreateAccount, error = null, notice = null, 
               required
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className="h-11 w-full rounded-lg border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="h-12 w-full rounded-lg border bg-background px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring"
               placeholder="Enter your password"
             />
           </div>
@@ -78,7 +90,7 @@ export function Login({ onSubmit, onCreateAccount, error = null, notice = null, 
             <p role="alert" className="text-sm text-destructive">{submitError || error}</p>
           )}
 
-          <Button type="submit" className="h-11 w-full text-sm" disabled={isSubmitting}>
+          <Button type="submit" className="h-12 w-full text-base" disabled={isSubmitting}>
             {isSubmitting ? 'Signing in…' : 'Sign in'}
           </Button>
         </form>
