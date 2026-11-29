@@ -9,7 +9,9 @@ from sqlalchemy import (
     text,
 )
 
+from backend.database import Base
 from backend.migrations import run_migrations
+import backend.models  # noqa: F401 — ensures models are registered
 
 
 def test_US_9_T_1_migrates_existing_food_items_without_data_loss() -> None:
@@ -138,5 +140,65 @@ def test_US_15_T_1_AC1_migrates_unknown_items_to_fridge() -> None:
         (3, "Peas", "freezer", "produce", None),
         (4, "Eggs", "fridge", "eggs", None),
     ]
+
+    engine.dispose()
+
+
+def test_issue_118_adds_nullable_override_once_without_data_loss() -> None:
+    engine = create_engine("sqlite://")
+    old_metadata = MetaData()
+    food_items = Table(
+        "food_items",
+        old_metadata,
+        Column("id", Integer, primary_key=True),
+        Column("name", String, nullable=False),
+        Column("category", String, nullable=False),
+    )
+    old_metadata.create_all(engine)
+
+    with engine.begin() as connection:
+        connection.execute(
+            food_items.insert().values(id=1, name="Saved soup", category="fridge")
+        )
+
+    run_migrations(engine)
+    run_migrations(engine)
+
+    columns = {
+        column["name"]: column for column in inspect(engine).get_columns("food_items")
+    }
+    assert columns["expiration_override_date"]["nullable"] is True
+
+    with engine.connect() as connection:
+        saved_item = connection.execute(
+            text(
+                "SELECT id, name, category, expiration_override_date "
+                "FROM food_items WHERE id = 1"
+            )
+        ).one()
+        migration_count = connection.execute(
+            text(
+                "SELECT COUNT(*) FROM schema_migrations "
+                "WHERE version = '0004_add_expiration_override_date'"
+            )
+        ).scalar_one()
+
+    assert saved_item.id == 1
+    assert saved_item.name == "Saved soup"
+    assert saved_item.category == "fridge"
+    assert saved_item.expiration_override_date is None
+    assert migration_count == 1
+
+    engine.dispose()
+
+
+def test_issue_118_new_database_has_nullable_expiration_override() -> None:
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+
+    columns = {
+        column["name"]: column for column in inspect(engine).get_columns("food_items")
+    }
+    assert columns["expiration_override_date"]["nullable"] is True
 
     engine.dispose()
