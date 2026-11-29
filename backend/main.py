@@ -21,7 +21,11 @@ from backend.auth import (
 from backend.database import Base, engine, SessionLocal, get_db
 from backend.expiration import calculate_effective_expiration_date, calculate_status
 from backend.migrations import run_migrations
-from backend.product_lookup import ProductLookupError, fetch_open_food_facts_product
+from backend.product_lookup import (
+    ProductLookupError,
+    fetch_open_food_facts_product,
+    fetch_usda_product,
+)
 import backend.models  # noqa: F401 — ensures models are registered
 from backend.models import FoodItem, Product, User
 
@@ -296,6 +300,9 @@ def get_product(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Product lookup service is unavailable",
         ) from error
+
+    if product_data is None:
+        product_data = fetch_usda_product(barcode)
 
     if product_data is None:
         raise HTTPException(
