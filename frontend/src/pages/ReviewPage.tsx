@@ -6,11 +6,13 @@ import {
   MAX_QUANTITY, MAX_SHELF_LIFE_DAYS, applyToSelected, hasBlankName, hasNoDate, isValidShelfLife, orderForReview, saveBlocker, toBatchItems,
   toReviewRows, type ReviewRow,
 } from '@/lib/reviewRows'
+import { formatCategoryLabel, parseLocationOptionValue, toLocationOptionValue } from '@/lib/locationOptions'
 import type { HandoffRow } from '@/pages/ScannerPage'
-import { FOOD_TYPES, type FoodCategory, type FoodType, type NewBatchItem } from '@/types/foodItem'
+import { FOOD_TYPES, type CustomCategory, type FoodCategory, type FoodType, type NewBatchItem } from '@/types/foodItem'
 
 export interface ReviewPageProps {
   rows: HandoffRow[]
+  categories?: CustomCategory[]
   onBack: () => void
   // Saves the rows; rejects with a readable Error when the save fails.
   onSave: (items: NewBatchItem[]) => Promise<void>
@@ -20,7 +22,7 @@ const LOCATIONS: FoodCategory[] = ['fridge', 'freezer']
 const inputClass =
   'h-8 w-full rounded-md border border-input bg-background px-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
 
-export function ReviewPage({ rows, onBack, onSave }: ReviewPageProps) {
+export function ReviewPage({ rows, categories = [], onBack, onSave }: ReviewPageProps) {
   // The scanned rows are copied once; from here on the edits live on this screen only.
   const [reviewRows, setReviewRows] = useState<ReviewRow[]>(() => toReviewRows(rows))
 
@@ -85,6 +87,7 @@ export function ReviewPage({ rows, onBack, onSave }: ReviewPageProps) {
         <fieldset disabled={isSaving} className="min-w-0">
           <BulkActionBar
             selectedCount={selectedIds.size}
+            categories={categories}
             onApply={(changes) => setReviewRows((current) => applyToSelected(current, selectedIds, changes))}
             onClear={() => setSelectedIds(new Set())}
           />
@@ -149,11 +152,14 @@ export function ReviewPage({ rows, onBack, onSave }: ReviewPageProps) {
                         <select
                           aria-label={`Location for row ${n}`}
                           className={inputClass}
-                          value={row.category}
-                          onChange={(event) => updateRow(row.id, { category: event.target.value as FoodCategory })}
+                          value={toLocationOptionValue(row.category, row.category_id)}
+                          onChange={(event) => updateRow(row.id, parseLocationOptionValue(event.target.value, categories))}
                         >
                           {LOCATIONS.map((location) => (
                             <option key={location} value={location}>{location}</option>
+                          ))}
+                          {categories.map((cat) => (
+                            <option key={cat.id} value={`custom:${cat.id}`}>{formatCategoryLabel(cat)}</option>
                           ))}
                         </select>
                       </td>

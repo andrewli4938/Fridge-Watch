@@ -1,4 +1,13 @@
-from sqlalchemy import Column, Date, DateTime, ForeignKey, Integer, String, func
+from sqlalchemy import (
+    Column,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+    func,
+)
 
 from backend.database import Base
 
@@ -12,6 +21,19 @@ class User(Base):
     password_hash = Column(String, nullable=False)
 
 
+class Category(Base):
+    __tablename__ = "categories"
+    __table_args__ = (
+        UniqueConstraint("user_id", "name", name="uq_categories_user_name"),
+    )
+
+    id = Column(Integer, primary_key=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
+    name = Column(String, nullable=False)
+    parent = Column(String, nullable=False)
+    created_at = Column(DateTime, nullable=False, server_default=func.now())
+
+
 class FoodItem(Base):
     __tablename__ = "food_items"
 
@@ -19,6 +41,7 @@ class FoodItem(Base):
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     name = Column(String, nullable=False)
     category = Column(String, nullable=False, default="fridge")
+    category_id = Column(Integer, ForeignKey("categories.id"), nullable=True)
     printed_expiration_date = Column(Date, nullable=True)
     opened_date = Column(Date, nullable=True)
     shelf_life_days = Column(Integer, nullable=True)

@@ -202,3 +202,60 @@ def test_issue_118_new_database_has_nullable_expiration_override() -> None:
     assert columns["expiration_override_date"]["nullable"] is True
 
     engine.dispose()
+
+
+def test_US_15_T_2_AC1_migrates_categories_table_and_food_item_category_id() -> None:
+    engine = create_engine("sqlite://")
+    old_metadata = MetaData()
+    users = Table(
+        "users",
+        old_metadata,
+        Column("id", Integer, primary_key=True),
+        Column("email", String, nullable=False),
+        Column("password_hash", String, nullable=False),
+    )
+    food_items = Table(
+        "food_items",
+        old_metadata,
+        Column("id", Integer, primary_key=True),
+        Column("user_id", Integer, nullable=False),
+        Column("name", String, nullable=False),
+        Column("category", String, nullable=False),
+    )
+    old_metadata.create_all(engine)
+
+    with engine.begin() as connection:
+        connection.execute(
+            users.insert().values(id=1, email="jen@example.com", password_hash="x")
+        )
+        connection.execute(
+            food_items.insert().values(
+                id=1, user_id=1, name="Saved milk", category="fridge"
+            )
+        )
+
+    run_migrations(engine)
+    run_migrations(engine)
+
+    inspector = inspect(engine)
+    assert inspector.has_table("categories")
+    category_columns = {col["name"] for col in inspector.get_columns("categories")}
+    assert {"id", "user_id", "name", "parent", "created_at"}.issubset(category_columns)
+
+    food_item_columns = {
+        col["name"]: col for col in inspector.get_columns("food_items")
+    }
+    assert "category_id" in food_item_columns
+    assert food_item_columns["category_id"]["nullable"] is True
+
+    with engine.connect() as connection:
+        saved_item = connection.execute(
+            text("SELECT id, name, category, category_id FROM food_items WHERE id = 1")
+        ).one()
+
+    assert saved_item.id == 1
+    assert saved_item.name == "Saved milk"
+    assert saved_item.category == "fridge"
+    assert saved_item.category_id is None
+
+    engine.dispose()

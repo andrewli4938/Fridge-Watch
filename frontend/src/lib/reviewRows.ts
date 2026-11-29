@@ -8,6 +8,7 @@ export interface ReviewRow {
   barcode: string | null
   name: string
   category: FoodCategory
+  category_id?: number | null
   food_type: FoodType | null
   printed_expiration_date: string
   opened_date: string
@@ -30,6 +31,7 @@ export function toReviewRows(rows: HandoffRow[]): ReviewRow[] {
     barcode: row.barcode,
     name: row.name,
     category: row.category,
+    ...(row.category_id != null ? { category_id: row.category_id } : {}),
     food_type: toFoodType(row.food_type),
     printed_expiration_date: '',
     opened_date: '',
@@ -80,6 +82,7 @@ export function toBatchItems(rows: ReviewRow[]): NewBatchItem[] {
     return {
       name: row.name.trim(),
       category: row.category,
+      ...(row.category_id != null ? { category_id: row.category_id } : {}),
       food_type: row.food_type,
       barcode: row.barcode,
       printed_expiration_date: row.printed_expiration_date || null,
@@ -91,7 +94,7 @@ export function toBatchItems(rows: ReviewRow[]): NewBatchItem[] {
 }
 
 // The only fields the bulk-action bar can change.
-export type BulkChanges = Partial<Pick<ReviewRow, 'category' | 'food_type' | 'opened_date'>>
+export type BulkChanges = Partial<Pick<ReviewRow, 'category' | 'category_id' | 'food_type' | 'opened_date'>>
 
 // Applies the same changes to every selected row; unselected rows are returned untouched.
 export function applyToSelected(rows: ReviewRow[], selectedIds: Set<string>, changes: BulkChanges): ReviewRow[] {

@@ -3,6 +3,7 @@ from datetime import date
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -23,16 +24,33 @@ from backend.expiration import calculate_effective_expiration_date, calculate_st
 from backend.migrations import run_migrations
 from backend.product_lookup import ProductLookupError, fetch_open_food_facts_product
 import backend.models  # noqa: F401 — ensures models are registered
-from backend.models import FoodItem, Product, User
+from backend.models import Category, FoodItem, Product, User
 
 
 ALLOWED_CATEGORIES = {"fridge", "freezer"}
 INVALID_CATEGORY_MESSAGE = "Category must be fridge or freezer."
+MAX_CATEGORY_NAME_LENGTH = 30
+INVALID_CATEGORY_NAME_MESSAGE = "Category name must be 1 to 30 characters."
+INVALID_PARENT_CATEGORY_MESSAGE = "Parent category must be fridge or freezer."
+DUPLICATE_CATEGORY_MESSAGE = "A category with this name already exists."
+CATEGORY_NOT_FOUND_MESSAGE = "Category not found"
+
+
+class CategoryCreate(BaseModel):
+    name: str
+    parent: str
+
+
+class CategoryResponse(BaseModel):
+    id: int
+    name: str
+    parent: str
 
 
 class ItemCreate(BaseModel):
     name: str
     category: str = "fridge"
+    category_id: int | None = None
     food_type: str | None = None
     barcode: str | None = None
     printed_expiration_date: date | None = None
@@ -53,6 +71,7 @@ class ItemResponse(BaseModel):
     id: int
     name: str
     category: str
+    category_id: int | None = None
     food_type: str | None
     barcode: str | None
     printed_expiration_date: date | None
@@ -104,6 +123,7 @@ def _to_item_response(item: FoodItem) -> ItemResponse:
         id=item.id,
         name=item.name,
         category=item.category,
+        category_id=item.category_id,
         food_type=item.food_type,
         barcode=item.barcode,
         printed_expiration_date=item.printed_expiration_date,
@@ -216,12 +236,113 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> LoginResponse
     return LoginResponse(access_token=create_access_token(user.id), token_type="bearer")
 
 
-def _normalize_category(category: str) -> str:
+def _normalize_category(category: str, detail: str = INVALID_CATEGORY_MESSAGE) -> str:
     """Validate and normalize storage category to 'fridge' or 'freezer'."""
     normalized = category.strip().lower()
     if normalized not in ALLOWED_CATEGORIES:
-        raise HTTPException(status_code=400, detail=INVALID_CATEGORY_MESSAGE)
+        raise HTTPException(status_code=400, detail=detail)
     return normalized
+
+
+def _normalize_category_name(name: str) -> str:
+    """Trim and validate a user-created category name (1 to 30 characters)."""
+    trimmed = name.strip()
+    if not trimmed or len(trimmed) > MAX_CATEGORY_NAME_LENGTH:
+        raise HTTPException(status_code=400, detail=INVALID_CATEGORY_NAME_MESSAGE)
+    return trimmed
+
+
+def _resolve_item_location(
+    db: Session, user_id: int, category: str, category_id: int | None
+) -> tuple[str, int | None]:
+    """Return (storage_category, category_id), inheriting parent for custom categories."""
+    if category_id is None:
+        return _normalize_category(category), None
+
+    custom = (
+        db.query(Category)
+        .filter(Category.id == category_id, Category.user_id == user_id)
+        .first()
+    )
+    if custom is None:
+        raise HTTPException(status_code=404, detail=CATEGORY_NOT_FOUND_MESSAGE)
+    return custom.parent, custom.id
+
+
+@app.get("/categories", response_model=list[CategoryResponse])
+def get_categories(
+    user_id: int = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+) -> list[CategoryResponse]:
+    """Return the signed-in user's custom categories ordered by creation id."""
+    categories = (
+        db.query(Category)
+        .filter(Category.user_id == user_id)
+        .order_by(Category.id)
+        .all()
+    )
+    return [
+        CategoryResponse(id=cat.id, name=cat.name, parent=cat.parent)
+        for cat in categories
+    ]
+
+
+@app.post("/categories", response_model=CategoryResponse, status_code=201)
+def create_category(
+    payload: CategoryCreate,
+    user_id: int = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+) -> CategoryResponse:
+    """Create a custom category under Fridge or Freezer for the signed-in user."""
+    name = _normalize_category_name(payload.name)
+    parent = _normalize_category(payload.parent, INVALID_PARENT_CATEGORY_MESSAGE)
+
+    duplicate = (
+        db.query(Category)
+        .filter(
+            Category.user_id == user_id,
+            func.lower(Category.name) == name.lower(),
+        )
+        .first()
+    )
+    if duplicate is not None:
+        raise HTTPException(status_code=409, detail=DUPLICATE_CATEGORY_MESSAGE)
+
+    category = Category(user_id=user_id, name=name, parent=parent)
+    db.add(category)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail=DUPLICATE_CATEGORY_MESSAGE)
+    db.refresh(category)
+    return CategoryResponse(id=category.id, name=category.name, parent=category.parent)
+
+
+@app.delete("/categories/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_category(
+    category_id: int,
+    user_id: int = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+) -> None:
+    """Delete a custom category and move its items back to its parent location."""
+    category = (
+        db.query(Category)
+        .filter(Category.id == category_id, Category.user_id == user_id)
+        .first()
+    )
+    if category is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=CATEGORY_NOT_FOUND_MESSAGE,
+        )
+
+    db.query(FoodItem).filter(
+        FoodItem.user_id == user_id,
+        FoodItem.category_id == category_id,
+    ).update({"category": category.parent, "category_id": None})
+    db.delete(category)
+    db.commit()
 
 
 @app.post("/items", response_model=ItemResponse, status_code=201)
@@ -230,11 +351,14 @@ def create_item(
     user_id: int = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ) -> ItemResponse:
-    category = _normalize_category(item.category)
+    category, category_id = _resolve_item_location(
+        db, user_id, item.category, item.category_id
+    )
     new_item = FoodItem(
         user_id=user_id,
         name=item.name,
         category=category,
+        category_id=category_id,
         food_type=item.food_type,
         barcode=item.barcode,
         printed_expiration_date=item.printed_expiration_date,
@@ -253,19 +377,23 @@ def create_items_batch(
     user_id: int = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ) -> list[ItemResponse]:
-    normalized_categories = [_normalize_category(item.category) for item in items]
+    resolved_locations = [
+        _resolve_item_location(db, user_id, item.category, item.category_id)
+        for item in items
+    ]
     new_items = [
         FoodItem(
             user_id=user_id,
             name=item.name,
             category=category,
+            category_id=category_id,
             food_type=item.food_type,
             barcode=item.barcode,
             printed_expiration_date=item.printed_expiration_date,
             opened_date=item.opened_date,
             shelf_life_days=item.shelf_life_days,
         )
-        for item, category in zip(items, normalized_categories)
+        for item, (category, category_id) in zip(items, resolved_locations)
         for _ in range(item.quantity)
     ]
     db.add_all(new_items)
