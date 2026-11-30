@@ -1113,7 +1113,7 @@ describe('food entry navigation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     await screen.findByRole('heading', { name: 'My refrigerator' })
 
-    fireEvent.click(screen.getByRole('button', { name: 'New category' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'New category' }))
     fireEvent.change(screen.getByLabelText('Category name'), { target: { value: 'Deep Freeze' } })
     fireEvent.change(screen.getByLabelText('Parent location'), { target: { value: 'freezer' } })
     fetchMock.mockResolvedValueOnce(reply({ id: 7, name: 'Deep Freeze', parent: 'freezer' }, 201))
