@@ -59,9 +59,9 @@ export function App() {
     setReviewRows([])
     setError(null)
     setScreen('inventory')
-    // "Log out" returns to the welcome page (US-1-T-14). A refused request still shows login with
-    // its notice; where that lands belongs to the Sprint 4 session task.
-    setView(loginNotice === null ? 'welcome' : 'login')
+    // Both "Log out" and an unauthorized (401) response return to the welcome page
+    // and clear the active session (US-14-T-3, docs/planning/sprint4-plan.txt).
+    setView('welcome')
     setNotice(loginNotice)
   }, [isPreview, session, token])
   // The server refused the token (expired or invalid), so the user must sign in again.

@@ -597,7 +597,7 @@ describe('App token checks (US-1-T-11)', () => {
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'demo' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 
-    expect(await screen.findByText('Please log in again.')).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Know what’s fresh. Use what you have.' })).toBeVisible()
     expectBackAtLogin()
   })
 
@@ -629,7 +629,7 @@ describe('App token checks (US-1-T-11)', () => {
 
     actions[action]()
 
-    expect(await screen.findByText('Please log in again.')).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Know what’s fresh. Use what you have.' })).toBeVisible()
     expectBackAtLogin()
   })
 
@@ -643,9 +643,13 @@ describe('App token checks (US-1-T-11)', () => {
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'demo@example.com' } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'demo' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
-    await screen.findByText('Please log in again.')
 
-    await signIn()
+    expect(await screen.findByRole('heading', { name: 'Know what’s fresh. Use what you have.' })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(screen.getByText('Please log in again.')).toBeVisible()
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'demo@example.com' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'demo' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 
     expect(await screen.findByRole('button', { name: 'Milk' })).toBeVisible()
     const itemCalls = fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/items'))
@@ -728,7 +732,7 @@ describe('App staying signed in (US-1-T-12)', () => {
   })
 
   it('US-1-T-12 AC3 a saved token opens on the loading inventory, not the login page', () => {
-    localStorage.setItem(SAVED, 'saved')
+    sessionStorage.setItem(SAVED, 'saved')
     fetchMock.mockReturnValueOnce(deferredResponse().promise)
 
     render(<App />)
@@ -739,16 +743,16 @@ describe('App staying signed in (US-1-T-12)', () => {
   })
 
   it('US-1-T-12 AC5 signing in replaces the saved token', async () => {
-    localStorage.setItem(SAVED, 'old')
+    sessionStorage.setItem(SAVED, 'old')
     fetchMock.mockResolvedValueOnce(reply({ detail: 'Not authenticated' }, 401))
     render(<App />)
-    await screen.findByText('Please log in again.')
+    expect(await screen.findByRole('heading', { name: 'Know what’s fresh. Use what you have.' })).toBeVisible()
     fetchMock.mockResolvedValueOnce(reply({ access_token: 'def', token_type: 'bearer' }))
     fetchMock.mockResolvedValueOnce(reply([milk]))
 
     await signIn()
 
-    expect(localStorage.getItem(SAVED)).toBe('def')
+    expect(sessionStorage.getItem(SAVED)).toBe('def')
   })
 
   it('US-1-T-12 AC4 logging out forgets the token, so a reload shows the login page', async () => {
@@ -756,25 +760,24 @@ describe('App staying signed in (US-1-T-12)', () => {
 
     await logOut()
 
-    expect(localStorage.getItem(SAVED)).toBeNull()
+    expect(sessionStorage.getItem(SAVED)).toBeNull()
     const callsBefore = fetchMock.mock.calls.length
     reload()
-    expect(screen.getByRole('button', { name: 'Sign in' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Know what’s fresh. Use what you have.' })).toBeVisible()
     expect(fetchMock.mock.calls.length).toBe(callsBefore)
   })
 
   it('US-1-T-12 AC6 a refused saved token opens on login and is forgotten', async () => {
-    localStorage.setItem(SAVED, 'expired')
+    sessionStorage.setItem(SAVED, 'expired')
     fetchMock.mockResolvedValueOnce(reply({ detail: 'Not authenticated' }, 401))
 
     render(<App />)
 
-    expect(await screen.findByText('Please log in again.')).toBeVisible()
-    expect(localStorage.getItem(SAVED)).toBeNull()
+    expect(await screen.findByRole('heading', { name: 'Know what’s fresh. Use what you have.' })).toBeVisible()
+    expect(sessionStorage.getItem(SAVED)).toBeNull()
     const callsBefore = fetchMock.mock.calls.length
     reload()
-    expect(screen.getByRole('button', { name: 'Sign in' })).toBeVisible()
-    expect(screen.queryByText('Please log in again.')).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Know what’s fresh. Use what you have.' })).toBeVisible()
     expect(fetchMock.mock.calls.length).toBe(callsBefore)
   })
 
@@ -788,29 +791,29 @@ describe('App staying signed in (US-1-T-12)', () => {
     fireEvent.change(within(dialog).getByLabelText('Food name'), { target: { value: 'Eggs' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add food' }))
 
-    expect(await screen.findByText('Please log in again.')).toBeVisible()
-    expect(localStorage.getItem(SAVED)).toBeNull()
+    expect(await screen.findByRole('heading', { name: 'Know what’s fresh. Use what you have.' })).toBeVisible()
+    expect(sessionStorage.getItem(SAVED)).toBeNull()
   })
 
   it('US-1-T-12 AC7 a refused old token does not wipe a newer one saved by another tab', async () => {
     await loadInventory()
     // Another tab signs in again and saves a newer token while this tab still holds 'abc'.
-    localStorage.setItem(SAVED, 'newer')
+    sessionStorage.setItem(SAVED, 'newer')
     fetchMock.mockResolvedValueOnce(reply({ detail: 'Not authenticated' }, 401))
 
     fireEvent.click(within(foodRow('Milk')).getByRole('button', { name: 'Delete' }))
 
-    expect(await screen.findByText('Please log in again.')).toBeVisible()
-    expect(localStorage.getItem(SAVED)).toBe('newer')
+    expect(await screen.findByRole('heading', { name: 'Know what’s fresh. Use what you have.' })).toBeVisible()
+    expect(sessionStorage.getItem(SAVED)).toBe('newer')
   })
 
   it('US-1-T-12 AC8 an unreachable server keeps the saved token', async () => {
-    localStorage.setItem(SAVED, 'saved')
+    sessionStorage.setItem(SAVED, 'saved')
     fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
     render(<App />)
 
     const retry = await screen.findByRole('button', { name: 'Try again' })
-    expect(localStorage.getItem(SAVED)).toBe('saved')
+    expect(sessionStorage.getItem(SAVED)).toBe('saved')
     fetchMock.mockResolvedValueOnce(reply([milk]))
     fireEvent.click(retry)
 
@@ -824,7 +827,7 @@ describe('App staying signed in (US-1-T-12)', () => {
 
     await signIn()
 
-    expect(localStorage.getItem(SAVED)).toBeNull()
+    expect(sessionStorage.getItem(SAVED)).toBeNull()
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
@@ -872,7 +875,7 @@ describe('App welcome navigation (US-16-T-1)', () => {
   })
 
   it('US-16-T-1 AC3 skips welcome when a saved token opens the inventory', () => {
-    localStorage.setItem('fridgewatch.accessToken', 'saved')
+    sessionStorage.setItem('fridgewatch.accessToken', 'saved')
     fetchMock.mockReturnValueOnce(deferredResponse().promise)
 
     render(<App />)
@@ -882,6 +885,80 @@ describe('App welcome navigation (US-16-T-1)', () => {
     expect(fetchMock).toHaveBeenCalledWith('http://api.test/items', expect.objectContaining({
       headers: { Authorization: 'Bearer saved' },
     }))
+  })
+})
+
+describe('App session handling (US-14-T-3)', () => {
+  const SAVED = 'fridgewatch.accessToken'
+
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', 'http://localhost:8000')
+    vi.stubGlobal('fetch', fetchMock)
+    fetchMock.mockReset()
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  it('US-14-T-3 AC4 reloading with a token in sessionStorage skips the welcome page and loads inventory', async () => {
+    sessionStorage.setItem(SAVED, 'valid-session-token')
+    fetchMock.mockResolvedValueOnce(reply([milk]))
+
+    render(<App />)
+
+    expect(await screen.findByRole('button', { name: 'Milk' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'My refrigerator' })).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Know what’s fresh. Use what you have.' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sign in' })).not.toBeInTheDocument()
+
+    const itemCalls = fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/items'))
+    expect(itemCalls.at(-1)?.[1]?.headers).toEqual({ Authorization: 'Bearer valid-session-token' })
+  })
+
+  it('US-14-T-3 AC5 opening the app without a token in sessionStorage lands on the welcome page with no inventory request', () => {
+    render(<App />)
+
+    expect(screen.getByRole('heading', { name: 'Know what’s fresh. Use what you have.' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Create account' })).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'My refrigerator' })).not.toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('US-14-T-3 AC6 when an API call fails with a 401 response, App clears sessionStorage and returns to the welcome page', async () => {
+    await loadInventory()
+    expect(sessionStorage.getItem(SAVED)).toBe('abc')
+    fetchMock.mockResolvedValueOnce(reply({ detail: 'Not authenticated' }, 401))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add food' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText('Food name'), { target: { value: 'Eggs' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add food' }))
+
+    expect(await screen.findByRole('heading', { name: 'Know what’s fresh. Use what you have.' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Create account' })).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'My refrigerator' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Account' })).not.toBeInTheDocument()
+    expect(sessionStorage.getItem(SAVED)).toBeNull()
+  })
+
+  it('US-14-T-3 AC7 logging out via the Account menu clears sessionStorage and returns to the welcome page', async () => {
+    await loadInventory()
+    expect(sessionStorage.getItem(SAVED)).toBe('abc')
+
+    await logOut()
+
+    expect(await screen.findByRole('heading', { name: 'Know what’s fresh. Use what you have.' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'My refrigerator' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Account' })).not.toBeInTheDocument()
+    expect(sessionStorage.getItem(SAVED)).toBeNull()
   })
 })
 
@@ -1013,10 +1090,10 @@ describe('food entry navigation', () => {
     fireEvent.change(screen.getByLabelText('Food name'), { target: { value: 'Yogurt' } })
     fetchMock.mockResolvedValueOnce(reply({}, 401))
     submitFood()
-    expect(await screen.findByText('Please log in again.')).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Know what’s fresh. Use what you have.' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeVisible()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(localStorage.getItem('fridgewatch.accessToken')).toBeNull()
+    expect(sessionStorage.getItem('fridgewatch.accessToken')).toBeNull()
   })
 
   it('US-9-T-7 AC6 opens the real scanner fallback and returns to inventory with a fresh session on reopening', async () => {
@@ -1070,6 +1147,9 @@ describe('food entry navigation', () => {
     vi.resetModules()
     const { App } = await import('@/App')
     render(<App />)
+    if (!screen.queryByLabelText('Email')) {
+      fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    }
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'demo@example.com' } })
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password123' } })
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
@@ -1152,7 +1232,7 @@ describe('Account menu and Log out (US-1-T-14)', () => {
 
     expect(welcomeHeading()).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Account' })).not.toBeInTheDocument()
-    expect(localStorage.getItem(SAVED)).toBeNull()
+    expect(sessionStorage.getItem(SAVED)).toBeNull()
 
     const itemCallsBefore = itemCalls().length
     cleanup()
@@ -1161,7 +1241,7 @@ describe('Account menu and Log out (US-1-T-14)', () => {
     expect(itemCalls()).toHaveLength(itemCallsBefore)
   })
 
-  it('US-1-T-14 AC10 a refused token still returns to sign-in with the notice', async () => {
+  it('US-1-T-14 AC10 a refused token returns to the welcome page and clears the session', async () => {
     await loadInventory()
     fetchMock.mockResolvedValueOnce(reply({ detail: 'Not authenticated' }, 401))
 
@@ -1172,8 +1252,8 @@ describe('Account menu and Log out (US-1-T-14)', () => {
     fireEvent.change(within(dialog).getByLabelText('Food name'), { target: { value: 'Eggs' } })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add food' }))
 
-    expect(await screen.findByText('Please log in again.')).toBeVisible()
-    expect(screen.getByLabelText('Email')).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Know what’s fresh. Use what you have.' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Know what’s fresh. Use what you have.' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeVisible()
+    expect(sessionStorage.getItem(SAVED)).toBeNull()
   })
 })
