@@ -26,6 +26,7 @@ function isStandaloneMode() {
 export function App() {
   const isPreview = import.meta.env.DEV && !import.meta.env.VITE_API_URL
   const showInstallHint = shouldShowAddToHomeScreenHint(navigator.userAgent, isStandaloneMode())
+  const [isInstallHintDismissed, setIsInstallHintDismissed] = useState(false)
   // The access token from sign-in, saved in the browser until Log out or a refused request
   // (US-1-T-12). A saved token signs the user straight back in when the page reloads.
   const [token, setToken] = useState<string | null>(() => (isPreview ? null : readSavedToken()))
@@ -120,20 +121,17 @@ export function App() {
 
   if (!isLoggedIn && view === 'register') {
     return (
-      <>
-        <Register
-          onSubmit={async (email, password, name) => {
-            // Registering does not sign the user in; they sign in on the login page next.
-            const user = await registerUser(email, password, name)
-            setPrefillEmail(user.email)
-            setNotice('Account created. Sign in to continue.')
-            setView('login')
-          }}
-          onBackToLogin={() => setView('login')}
-          onBack={showWelcome}
-        />
-        <AddToHomeScreenHint visible={showInstallHint} />
-      </>
+      <Register
+        onSubmit={async (email, password, name) => {
+          // Registering does not sign the user in; they sign in on the login page next.
+          const user = await registerUser(email, password, name)
+          setPrefillEmail(user.email)
+          setNotice('Account created. Sign in to continue.')
+          setView('login')
+        }}
+        onBackToLogin={() => setView('login')}
+        onBack={showWelcome}
+      />
     )
   }
 
@@ -148,33 +146,30 @@ export function App() {
 
   if (!isLoggedIn) {
     return (
-      <>
-        <Login
-          onSubmit={async (email, password) => {
-            // Preview mode has no server, so it signs in without a token.
-            // A refused sign-in throws here, and Login shows the message.
-            if (!isPreview) {
-              const newToken = await loginUser(email, password)
-              saveToken(newToken)
-              setToken(newToken)
-            }
-            // The "Account created" notice is only for the sign-in right after registering.
-            setNotice(null)
-            setPrefillEmail('')
-            // Show the loading state, not an empty fridge, until this account's food arrives.
-            if (!isPreview) setIsLoading(true)
-            setIsLoggedIn(true)
-          }}
-          onCreateAccount={() => {
-            setNotice(null)
-            setView('register')
-          }}
-          onBack={showWelcome}
-          notice={notice}
-          initialEmail={prefillEmail}
-        />
-        <AddToHomeScreenHint visible={showInstallHint} />
-      </>
+      <Login
+        onSubmit={async (email, password) => {
+          // Preview mode has no server, so it signs in without a token.
+          // A refused sign-in throws here, and Login shows the message.
+          if (!isPreview) {
+            const newToken = await loginUser(email, password)
+            saveToken(newToken)
+            setToken(newToken)
+          }
+          // The "Account created" notice is only for the sign-in right after registering.
+          setNotice(null)
+          setPrefillEmail('')
+          // Show the loading state, not an empty fridge, until this account's food arrives.
+          if (!isPreview) setIsLoading(true)
+          setIsLoggedIn(true)
+        }}
+        onCreateAccount={() => {
+          setNotice(null)
+          setView('register')
+        }}
+        onBack={showWelcome}
+        notice={notice}
+        initialEmail={prefillEmail}
+      />
     )
   }
 
@@ -195,7 +190,6 @@ export function App() {
           </div>
         </div>
       </header>
-      <AddToHomeScreenHint visible={showInstallHint} />
       {screen === 'scanner' && (
         <>
           <div className="mx-auto max-w-md px-4 pt-4">
@@ -238,6 +232,10 @@ export function App() {
       )}
       {screen === 'inventory' && (
         <>
+          <AddToHomeScreenHint
+            visible={showInstallHint && !isInstallHintDismissed}
+            onDismiss={() => setIsInstallHintDismissed(true)}
+          />
           <InventoryList
           items={items}
           categories={categories}
