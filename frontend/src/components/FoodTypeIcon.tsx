@@ -20,7 +20,7 @@ export function FoodTypeIcon({ foodType }: FoodTypeIconProps) {
   return (
     <img
       src={`/icon-${foodType}.svg`}
-      alt={`${foodTypeLabels[foodType]} food type`}
+      alt=""
       title={foodTypeLabels[foodType]}
       className="size-5 shrink-0"
     />
