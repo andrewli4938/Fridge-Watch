@@ -10,6 +10,7 @@ import {
   loginUser,
   markItemOpened,
   registerUser,
+  updateItem,
 } from './api'
 import type { NewBatchItem } from '@/types/foodItem'
 
@@ -22,6 +23,37 @@ function mockResponse(status: number, body: unknown) {
     json: async () => body,
   } as unknown as Response
 }
+
+describe('updateItem (US-4-T-1)', () => {
+  const originalFetch = globalThis.fetch
+
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', 'http://api.test')
+  })
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch
+    vi.unstubAllEnvs()
+  })
+
+  it('US-4-T-1 AC4 sends an authenticated contract-shaped PATCH and returns the item', async () => {
+    const updated = {
+      id: 7, name: 'Yogurt', category: 'fridge', category_id: null, food_type: 'dairy', barcode: null,
+      printed_expiration_date: null, opened_date: null, shelf_life_days: null,
+      expiration_override_date: '2026-12-20', effective_expiration_date: '2026-12-20', status: 'fresh',
+    }
+    globalThis.fetch = vi.fn().mockResolvedValue(mockResponse(200, updated))
+    const changes = { name: 'Yogurt', expiration_override_date: '2026-12-20' }
+
+    await expect(updateItem(7, changes, { token: 'abc' })).resolves.toEqual(updated)
+    expect(globalThis.fetch).toHaveBeenCalledWith('http://api.test/items/7', {
+      signal: undefined,
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer abc' },
+      body: JSON.stringify(changes),
+    })
+  })
+})
 
 describe('fetchCurrentUser (US-16-T-2)', () => {
   const originalFetch = globalThis.fetch

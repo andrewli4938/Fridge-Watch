@@ -2,7 +2,7 @@ from datetime import date
 
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -32,6 +32,10 @@ from backend.models import Category, FoodItem, Product, User
 
 
 ALLOWED_CATEGORIES = {"fridge", "freezer"}
+ALLOWED_FOOD_TYPES = {
+    "dairy", "eggs", "meat", "seafood", "produce",
+    "leftovers", "bread", "drinks", "other",
+}
 INVALID_CATEGORY_MESSAGE = "Category must be fridge or freezer."
 MAX_CATEGORY_NAME_LENGTH = 30
 INVALID_CATEGORY_NAME_MESSAGE = "Category name must be 1 to 30 characters."
@@ -67,8 +71,20 @@ class BatchItemCreate(ItemCreate):
 
 
 class ItemPatch(BaseModel):
-    opened_date: date
+    name: str | None = None
+    food_type: str | None = None
+    category: str | None = None
+    category_id: int | None = None
+    printed_expiration_date: date | None = None
+    opened_date: date | None = None
     shelf_life_days: int | None = None
+    expiration_override_date: date | None = None
+
+    @model_validator(mode="after")
+    def require_at_least_one_field(self) -> "ItemPatch":
+        if not self.model_fields_set:
+            raise ValueError("At least one editable field is required.")
+        return self
 
 
 class ItemResponse(BaseModel):
@@ -81,6 +97,7 @@ class ItemResponse(BaseModel):
     printed_expiration_date: date | None
     opened_date: date | None
     shelf_life_days: int | None
+    expiration_override_date: date | None
     effective_expiration_date: date | None
     status: str
 
@@ -133,6 +150,7 @@ def _to_item_response(item: FoodItem) -> ItemResponse:
         printed_expiration_date=item.printed_expiration_date,
         opened_date=item.opened_date,
         shelf_life_days=item.shelf_life_days,
+        expiration_override_date=item.expiration_override_date,
         effective_expiration_date=effective_date,
         status=calculate_status(effective_expiration_date=effective_date),
     )
@@ -479,9 +497,34 @@ def patch_item(
             detail="Item not found",
         )
 
-    item.opened_date = payload.opened_date
-    if payload.shelf_life_days is not None:
-        item.shelf_life_days = payload.shelf_life_days
+    fields = payload.model_fields_set
+    if "name" in fields:
+        if payload.name is None or not payload.name.strip():
+            raise HTTPException(status_code=422, detail="Name cannot be blank")
+        item.name = payload.name.strip()
+
+    if "food_type" in fields:
+        if payload.food_type is not None and payload.food_type not in ALLOWED_FOOD_TYPES:
+            raise HTTPException(status_code=422, detail="Invalid food type")
+        item.food_type = payload.food_type
+
+    if "category" in fields or "category_id" in fields:
+        if "category" in fields and payload.category is None:
+            raise HTTPException(status_code=422, detail="Category cannot be null")
+        category = payload.category if "category" in fields else item.category
+        category_id = payload.category_id if "category_id" in fields else item.category_id
+        item.category, item.category_id = _resolve_item_location(
+            db, user_id, category, category_id
+        )
+
+    for field_name in (
+        "printed_expiration_date",
+        "opened_date",
+        "shelf_life_days",
+        "expiration_override_date",
+    ):
+        if field_name in fields:
+            setattr(item, field_name, getattr(payload, field_name))
 
     db.commit()
     db.refresh(item)
@@ -507,4 +550,3 @@ def delete_item(
 
     db.delete(item)
     db.commit()
-

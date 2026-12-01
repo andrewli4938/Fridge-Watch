@@ -80,6 +80,9 @@ function foodRow(name: string) {
 function openButton(name = 'Milk') {
   return within(foodRow(name)).getByRole('button', { name: /Mark as opened/ })
 }
+function editButton(name = 'Milk') {
+  return within(foodRow(name)).getByRole('button', { name: 'Edit' })
+}
 
 describe('inventory opened actions', () => {
   beforeEach(() => {
@@ -105,6 +108,28 @@ describe('inventory opened actions', () => {
     }
     fireEvent.click(screen.getByRole('button', { name: 'Toggle Fridge category' }))
     expect(screen.queryByRole('button', { name: 'Milk' })).not.toBeInTheDocument()
+  })
+
+  it('US-4-T-1 AC1 saves an edit and replaces the displayed inventory item', async () => {
+    await loadInventory()
+    fireEvent.click(editButton())
+    const dialog = screen.getByRole('dialog', { name: 'Edit food' })
+    fireEvent.change(within(dialog).getByLabelText('Food name'), { target: { value: 'Vanilla milk' } })
+    fireEvent.change(within(dialog).getByLabelText('Manual expiration date (optional)'), {
+      target: { value: '2026-12-20' },
+    })
+    fetchMock.mockResolvedValueOnce(reply({
+      ...milk,
+      name: 'Vanilla milk',
+      expiration_override_date: '2026-12-20',
+      effective_expiration_date: '2026-12-20',
+    }))
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+
+    expect(await screen.findByRole('button', { name: 'Vanilla milk' })).toBeVisible()
+    expect(screen.queryByRole('dialog', { name: 'Edit food' })).not.toBeInTheDocument()
+    expect(within(foodRow('Vanilla milk')).getByText('Dec 20, 2026')).toBeVisible()
   })
 
   it('US-8-T-3 AC2 sends the local calendar date with no calculated fields or shelf-life changes', async () => {

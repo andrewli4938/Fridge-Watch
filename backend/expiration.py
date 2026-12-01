@@ -55,6 +55,7 @@ DEFAULT_SHELF_LIFE: dict[str, dict[str, int]] = {
 def calculate_effective_expiration_date(
     item: Any = None,
     *,
+    expiration_override_date: date | None = None,
     category: str | None = None,
     food_type: str | None = None,
     printed_expiration_date: date | None = None,
@@ -66,12 +67,18 @@ def calculate_effective_expiration_date(
     """Calculate the effective expiration date following the Sprint 3 priority rules."""
     # Extract attributes if an item object (e.g. SQLAlchemy model) is passed
     if item is not None:
+        expiration_override_date = getattr(
+            item, "expiration_override_date", expiration_override_date
+        )
         category = getattr(item, "category", category)
         food_type = getattr(item, "food_type", food_type)
         printed_expiration_date = getattr(item, "printed_expiration_date", printed_expiration_date)
         opened_date = getattr(item, "opened_date", opened_date)
         shelf_life_days = getattr(item, "shelf_life_days", shelf_life_days)
         created_at = getattr(item, "created_at", created_at)
+
+    if expiration_override_date is not None:
+        return expiration_override_date
 
     current_date = today or date.today()
     category_str = (category or "fridge").lower().strip()
@@ -143,4 +150,3 @@ def calculate_status(
     if effective_expiration_date <= current_date + timedelta(days=2):
         return "expiring_soon"
     return "fresh"
-

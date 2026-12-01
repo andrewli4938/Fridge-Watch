@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import { DeleteButton } from '@/components/DeleteButton'
+import { EditFoodDialog } from '@/components/EditFoodDialog'
 import { MarkAsOpenedButton } from '@/components/MarkAsOpenedButton'
 import { AccountMenu } from '@/components/AccountMenu'
 import { InventoryList } from '@/pages/InventoryList'
@@ -11,11 +12,11 @@ import { ScannerPage, type HandoffRow } from '@/pages/ScannerPage'
 import { Welcome } from '@/pages/Welcome'
 import { Button } from '@/components/ui/Button'
 import { AddToHomeScreenHint } from '@/components/AddToHomeScreenHint'
-import { UnauthorizedError, createCategory, createItem, createItemsBatch, deleteCategory, fetchCategories, fetchCurrentUser, fetchItems, loginUser, registerUser } from '@/api'
+import { UnauthorizedError, createCategory, createItem, createItemsBatch, deleteCategory, fetchCategories, fetchCurrentUser, fetchItems, loginUser, registerUser, updateItem } from '@/api'
 import { previewItems } from '@/data/previewItems'
 import { clearSavedToken, readSavedToken, saveToken } from '@/lib/savedToken'
 import { shouldShowAddToHomeScreenHint } from '@/lib/shouldShowAddToHomeScreenHint'
-import type { CustomCategory, FoodCategory, FoodItem, NewFoodItem } from '@/types/foodItem'
+import type { CustomCategory, FoodCategory, FoodItem, NewFoodItem, UpdateFoodItem } from '@/types/foodItem'
 
 function isStandaloneMode() {
   const safariNavigator = navigator as Navigator & { standalone?: boolean }
@@ -42,6 +43,7 @@ export function App() {
   // Which signed-in screen to show, and the rows the scanner handed to the review screen.
   const [screen, setScreen] = useState<'inventory' | 'scanner' | 'review'>('inventory')
   const [reviewRows, setReviewRows] = useState<HandoffRow[]>([])
+  const [editingItem, setEditingItem] = useState<FoodItem | null>(null)
   // Every request of this sign-in gets session.signal; signing out cancels them all, so a reply
   // that arrives late can never change the next user's screen or sign them out.
   const [session, setSession] = useState(() => new AbortController())
@@ -61,6 +63,7 @@ export function App() {
     setCategories([])
     setCurrentUserName(null)
     setReviewRows([])
+    setEditingItem(null)
     setError(null)
     setScreen('inventory')
     // Both "Log out" and an unauthorized (401) response return to the welcome page
@@ -234,7 +237,8 @@ export function App() {
         />
       )}
       {screen === 'inventory' && (
-        <InventoryList
+        <>
+          <InventoryList
           items={items}
           categories={categories}
           userName={currentUserName}
@@ -314,6 +318,9 @@ export function App() {
           }}
           renderItemAction={(item) => (
             <div className="flex flex-wrap items-start gap-2">
+              <Button variant="outline" size="sm" onClick={() => setEditingItem(item)}>
+                Edit
+              </Button>
               {item.category !== 'freezer' && (
                 <MarkAsOpenedButton
                   item={item}
@@ -339,7 +346,43 @@ export function App() {
               )}
             </div>
           )}
-        />
+          />
+          {editingItem && (
+            <EditFoodDialog
+              item={editingItem}
+              categories={categories}
+              onClose={() => setEditingItem(null)}
+              onSubmit={async (changes: UpdateFoodItem) => {
+                if (isPreview) {
+                  const updated = {
+                    ...editingItem,
+                    ...changes,
+                    effective_expiration_date: changes.expiration_override_date
+                      ?? changes.printed_expiration_date
+                      ?? null,
+                    status: 'unknown' as const,
+                  }
+                  setItems((current) => current.map((item) => item.id === updated.id ? updated : item))
+                  return
+                }
+
+                const { signal } = session
+                try {
+                  const updated = await updateItem(editingItem.id, changes, {
+                    token: token ?? undefined,
+                    signal,
+                  })
+                  if (signal.aborted) return
+                  setItems((current) => current.map((item) => item.id === updated.id ? updated : item))
+                } catch (cause) {
+                  if (signal.aborted) return
+                  if (cause instanceof UnauthorizedError) return handleUnauthorized()
+                  throw cause
+                }
+              }}
+            />
+          )}
+        </>
       )}
     </div>
   )
