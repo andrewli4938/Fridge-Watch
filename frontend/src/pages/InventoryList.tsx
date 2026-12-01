@@ -1,5 +1,5 @@
 import type { FormEvent, ReactNode } from 'react'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 
 import { AddFoodDialog } from '@/components/AddFoodDialog'
 import { AddFoodChoiceDialog } from '@/components/AddFoodChoiceDialog'
@@ -205,28 +205,32 @@ export function InventoryList({
           </div>
         ) : (
           <div>
-            <CategorySection
-              categoryKey="fridge"
-              title="Fridge"
-              items={fridge}
-              renderItemAction={renderItemAction}
-            />
-            <CategorySection
-              categoryKey="freezer"
-              title="Freezer"
-              items={freezer}
-              renderItemAction={renderItemAction}
-            />
-            {categories.map((cat) => (
-              <CategorySection
-                key={cat.id}
-                categoryKey={`custom-${cat.id}`}
-                title={cat.name}
-                parentLabel={formatParentLabel(cat.parent)}
-                items={custom.get(cat.id) ?? []}
-                renderItemAction={renderItemAction}
-                onDeleteCategory={onDeleteCategory ? () => handleDeleteCategory(cat.id) : undefined}
-              />
+            {[
+              { key: 'fridge' as const, title: 'Fridge', items: fridge },
+              { key: 'freezer' as const, title: 'Freezer', items: freezer },
+            ].map((group) => (
+              <Fragment key={group.key}>
+                <CategorySection
+                  categoryKey={group.key}
+                  title={group.title}
+                  items={group.items}
+                  renderItemAction={renderItemAction}
+                />
+                {categories
+                  .filter((cat) => cat.parent === group.key)
+                  .sort((a, b) => a.id - b.id)
+                  .map((cat) => (
+                    <CategorySection
+                      key={cat.id}
+                      categoryKey={`custom-${cat.id}`}
+                      title={cat.name}
+                      parentLabel={formatParentLabel(cat.parent)}
+                      items={custom.get(cat.id) ?? []}
+                      renderItemAction={renderItemAction}
+                      onDeleteCategory={onDeleteCategory ? () => handleDeleteCategory(cat.id) : undefined}
+                    />
+                  ))}
+              </Fragment>
             ))}
           </div>
         )}
