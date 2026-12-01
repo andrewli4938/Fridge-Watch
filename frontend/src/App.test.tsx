@@ -74,6 +74,10 @@ async function loadInventory() {
   await signIn()
   await screen.findByRole('button', { name: 'Milk' })
 }
+function openScanner() {
+  fireEvent.click(screen.getByRole('button', { name: 'Add food' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Scan barcode' }))
+}
 function foodRow(name: string) {
   return screen.getByRole('button', { name }).closest('tr')!
 }
@@ -480,9 +484,9 @@ describe('scan and review navigation (US-7-T-1)', () => {
     vi.unstubAllEnvs()
   })
 
-  it('US-7-T-1 AC1 Scan food opens the scanner and Back to inventory returns', async () => {
+  it('US-7-T-1 AC1 Scan barcode opens the scanner and Back to inventory returns', async () => {
     await loadInventory()
-    fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+    openScanner()
     expect(screen.getByRole('button', { name: 'Review' })).toBeVisible()
     expect(screen.queryByRole('heading', { name: 'Welcome back!' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Back to inventory' }))
@@ -491,7 +495,7 @@ describe('scan and review navigation (US-7-T-1)', () => {
 
   it('US-7-T-1 AC2 Review on the scanner opens the review screen with the scanned rows', async () => {
     await loadInventory()
-    fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+    openScanner()
     fireEvent.click(screen.getByRole('button', { name: 'Review' }))
     expect(screen.getByRole('heading', { name: 'Review scanned food' })).toBeVisible()
     expect(screen.getByLabelText('Name for row 1')).toHaveValue('Yogurt')
@@ -500,7 +504,7 @@ describe('scan and review navigation (US-7-T-1)', () => {
   it('US-7-T-1 AC10 leaving the review screen returns to the inventory without saving', async () => {
     await loadInventory()
     const callsBefore = fetchMock.mock.calls.length
-    fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+    openScanner()
     fireEvent.click(screen.getByRole('button', { name: 'Review' }))
     fireEvent.click(screen.getByRole('button', { name: 'Back to inventory' }))
     expect(screen.getByRole('heading', { name: 'Welcome back!' })).toBeVisible()
@@ -508,14 +512,24 @@ describe('scan and review navigation (US-7-T-1)', () => {
     expect(fetchMock.mock.calls.length).toBe(callsBefore)
   })
 
-  it('US-7-T-1 AC1 Scan food is shown only on the inventory, so it cannot discard a review', async () => {
+  it('US-7-T-1 AC1 removes Scan food from the header on inventory, scanner and review (#137)', async () => {
     await loadInventory()
-    fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+    expect(screen.queryByRole('button', { name: 'Scan food' })).not.toBeInTheDocument()
+    openScanner()
     expect(screen.queryByRole('button', { name: 'Scan food' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Review' }))
     expect(screen.queryByRole('button', { name: 'Scan food' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Back to inventory' }))
-    expect(screen.getByRole('button', { name: 'Scan food' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Scan food' })).not.toBeInTheDocument()
+  })
+
+  it('renders an enlarged FridgeWatch title and logo icon in the header (#137)', async () => {
+    await loadInventory()
+    const title = screen.getByText('FridgeWatch')
+    const header = title.closest('header')!
+    const logo = header.querySelector('img[src="/logo.svg"]')
+    expect(logo).toHaveClass('h-12')
+    expect(title).toHaveClass('text-xl')
   })
 })
 
@@ -538,7 +552,7 @@ describe('saving reviewed rows (US-7-T-2)', () => {
 
   async function reviewOneRow() {
     await loadInventory()
-    fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+    openScanner()
     fireEvent.click(screen.getByRole('button', { name: 'Review' }))
   }
 
@@ -601,7 +615,7 @@ describe('App token checks (US-1-T-11)', () => {
   it('US-1-T-11 AC7 the scanner is given the token for barcode lookups', async () => {
     await loadInventory()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+    openScanner()
 
     expect(scannerProps.current.token).toBe('abc')
   })
@@ -640,11 +654,11 @@ describe('App token checks (US-1-T-11)', () => {
     delete: () => fireEvent.click(deleteButton()),
     // The scanner is stubbed here; ScannerPage.test.tsx checks that a refused lookup calls onUnauthorized.
     'barcode lookup': () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+      openScanner()
       act(() => scannerProps.current.onUnauthorized?.())
     },
     'save reviewed rows': () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+      openScanner()
       fireEvent.click(screen.getByRole('button', { name: 'Review' }))
       fireEvent.click(screen.getByRole('button', { name: 'Save all' }))
     },
@@ -710,7 +724,7 @@ describe('App token checks (US-1-T-11)', () => {
 
   it("US-1-T-11 AC10 logging out cancels the scanner's requests", async () => {
     await loadInventory()
-    fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+    openScanner()
     const { signal } = scannerProps.current
 
     await logOut()
@@ -1387,7 +1401,7 @@ describe('Account menu and Log out (US-1-T-14)', () => {
     await loadInventory()
     expectAccountNotLogOut()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+    openScanner()
     expectAccountNotLogOut()
 
     fireEvent.click(screen.getByRole('button', { name: 'Review' }))
@@ -1466,7 +1480,7 @@ describe('Add to Home Screen banner (#139)', () => {
     expect(screen.getByRole('note', { name: 'Add FridgeWatch to your Home Screen' })).toBeVisible()
 
     // Hidden on Scanner and Review
-    fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+    openScanner()
     expect(screen.queryByRole('note', { name: 'Add FridgeWatch to your Home Screen' })).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Review' }))
@@ -1484,7 +1498,7 @@ describe('Add to Home Screen banner (#139)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss home screen banner' }))
     expect(screen.queryByRole('note', { name: 'Add FridgeWatch to your Home Screen' })).not.toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+    openScanner()
     fireEvent.click(screen.getByRole('button', { name: 'Back to inventory' }))
     expect(screen.queryByRole('note', { name: 'Add FridgeWatch to your Home Screen' })).not.toBeInTheDocument()
   })

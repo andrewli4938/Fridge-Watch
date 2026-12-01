@@ -177,15 +177,11 @@ export function App() {
     <div>
       <header className="border-b bg-card/50">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-5 py-3 sm:px-8">
-          <div className="flex items-center gap-2">
-            <img src="/logo.svg" alt="" className="h-9 w-auto rounded-md" />
-            <span className="text-sm font-semibold tracking-tight">FridgeWatch</span>
+          <div className="flex items-center gap-3">
+            <img src="/logo.svg" alt="" className="h-12 w-auto rounded-md" />
+            <span className="text-xl font-semibold tracking-tight sm:text-2xl">FridgeWatch</span>
           </div>
           <div className="flex items-center gap-2">
-            {/* Only on the inventory: leaving the review screen this way would discard its edits. */}
-            {screen === 'inventory' && (
-              <Button variant="outline" size="sm" onClick={() => setScreen('scanner')}>Scan food</Button>
-            )}
             <AccountMenu onLogout={() => signOut(null)} />
           </div>
         </div>
