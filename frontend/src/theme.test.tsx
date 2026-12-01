@@ -38,4 +38,9 @@ describe('FridgeWatch shared theme', () => {
     expect(stylesheet).toMatch(/html\s*\{\s*@apply font-sans;/)
     expect(stylesheet).toMatch(/h1, h2, h3, h4, h5, h6\s*\{\s*@apply font-heading;/)
   })
+
+  it('extends side vine borders to at least the full viewport height', () => {
+    expect(stylesheet).toMatch(/body\s*\{[\s\S]*?min-height:\s*100vh;[\s\S]*?min-height:\s*100dvh;/)
+    expect(stylesheet).toMatch(/body::before,\s*body::after,[\s\S]*?inset-block:\s*0;/)
+  })
 })
