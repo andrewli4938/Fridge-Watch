@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
 
+import { FoodTypeIcon } from '@/components/FoodTypeIcon'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/Button'
 import { formatDate } from '@/lib/formatDate'
@@ -15,6 +16,7 @@ export function InventoryRow({ item, renderItemAction }: InventoryRowProps) {
   const [isExpanded, setIsExpanded] = useState(false)
   const detailsId = useId()
   const fields = [
+    { label: 'Food type', value: item.food_type ? `${item.food_type[0].toUpperCase()}${item.food_type.slice(1)}` : 'Not set' },
     { label: 'Printed expiration date', value: formatDate(item.printed_expiration_date) },
     { label: 'Opened date', value: formatDate(item.opened_date) },
     { label: 'Shelf life', value: item.shelf_life_days == null ? 'Not set' : `${item.shelf_life_days} ${item.shelf_life_days === 1 ? 'day' : 'days'}` },
@@ -32,6 +34,7 @@ export function InventoryRow({ item, renderItemAction }: InventoryRowProps) {
             aria-controls={detailsId}
             onClick={() => setIsExpanded((value) => !value)}
           >
+            {item.food_type && <FoodTypeIcon foodType={item.food_type} />}
             <span className="min-w-0 break-words">{item.name}</span>
             <ChevronDown aria-hidden="true" className={`size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none ${isExpanded ? 'rotate-180' : ''}`} />
           </Button>
