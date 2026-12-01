@@ -1427,3 +1427,65 @@ describe('Account menu and Log out (US-1-T-14)', () => {
     expect(sessionStorage.getItem(SAVED)).toBeNull()
   })
 })
+
+describe('Add to Home Screen banner (#139)', () => {
+  const iPhoneSafari = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
+  const originalUserAgent = navigator.userAgent
+
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', 'http://localhost:8000')
+    vi.stubGlobal('fetch', fetchMock)
+    fetchMock.mockReset()
+    Object.defineProperty(navigator, 'userAgent', { configurable: true, value: iPhoneSafari })
+  })
+
+  afterEach(() => {
+    cleanup()
+    Object.defineProperty(navigator, 'userAgent', { configurable: true, value: originalUserAgent })
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  it('shows the banner only on the signed-in inventory screen and hides it on auth, scanner, and review screens', async () => {
+    fetchMock.mockResolvedValueOnce(reply({ access_token: 'abc', token_type: 'bearer' }))
+    fetchMock.mockResolvedValueOnce(reply([milk]))
+    fetchMock.mockResolvedValueOnce(reply({ id: 1, email: 'demo@example.com', name: null }))
+    fetchMock.mockResolvedValueOnce(reply([]))
+    render(<App />)
+
+    // Hidden on Welcome, Sign in, and Create account
+    expect(screen.queryByRole('note', { name: 'Add FridgeWatch to your Home Screen' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
+    expect(screen.queryByRole('note', { name: 'Add FridgeWatch to your Home Screen' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to sign in' }))
+    expect(screen.queryByRole('note', { name: 'Add FridgeWatch to your Home Screen' })).not.toBeInTheDocument()
+
+    await signIn()
+    await screen.findByRole('button', { name: 'Milk' })
+    expect(screen.getByRole('note', { name: 'Add FridgeWatch to your Home Screen' })).toBeVisible()
+
+    // Hidden on Scanner and Review
+    fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+    expect(screen.queryByRole('note', { name: 'Add FridgeWatch to your Home Screen' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }))
+    expect(screen.queryByRole('note', { name: 'Add FridgeWatch to your Home Screen' })).not.toBeInTheDocument()
+
+    // Returns when going back to Inventory
+    fireEvent.click(screen.getByRole('button', { name: 'Back to inventory' }))
+    expect(screen.getByRole('note', { name: 'Add FridgeWatch to your Home Screen' })).toBeVisible()
+  })
+
+  it('keeps the banner dismissed after clicking the close button', async () => {
+    await loadInventory()
+    expect(screen.getByRole('note', { name: 'Add FridgeWatch to your Home Screen' })).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss home screen banner' }))
+    expect(screen.queryByRole('note', { name: 'Add FridgeWatch to your Home Screen' })).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Back to inventory' }))
+    expect(screen.queryByRole('note', { name: 'Add FridgeWatch to your Home Screen' })).not.toBeInTheDocument()
+  })
+})
