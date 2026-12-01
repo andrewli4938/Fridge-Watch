@@ -17,11 +17,11 @@ export function AccountMenu({ onLogout }: AccountMenuProps) {
         Account
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Positioner sideOffset={8} align="end">
+        <Menu.Positioner sideOffset={8} align="end" className="z-50">
           <Menu.Popup className="min-w-40 rounded-lg border bg-popover p-1 text-popover-foreground shadow-md outline-none">
             <Menu.Item
               onClick={onLogout}
-              className="flex h-11 cursor-default items-center gap-2 rounded-md px-3 text-sm outline-none select-none data-highlighted:bg-muted"
+              className="flex h-11 cursor-pointer items-center gap-2 rounded-md px-3 text-sm outline-none select-none transition-colors hover:bg-muted focus-visible:bg-muted active:bg-muted data-highlighted:bg-muted"
             >
               <LogOut aria-hidden="true" className="size-4" />
               Log out
