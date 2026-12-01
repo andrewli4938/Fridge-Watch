@@ -5,6 +5,7 @@ import {
   createItem,
   createItemsBatch,
   deleteItem,
+  fetchCurrentUser,
   fetchItems,
   loginUser,
   markItemOpened,
@@ -21,6 +22,30 @@ function mockResponse(status: number, body: unknown) {
     json: async () => body,
   } as unknown as Response
 }
+
+describe('fetchCurrentUser (US-16-T-2)', () => {
+  const originalFetch = globalThis.fetch
+
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', 'http://api.test')
+  })
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch
+    vi.unstubAllEnvs()
+  })
+
+  it('US-16-T-2 AC1 requests GET /me with the bearer token and returns the current user', async () => {
+    const currentUser = { id: 7, email: 'sam@example.com', name: 'Sam' }
+    globalThis.fetch = vi.fn().mockResolvedValue(mockResponse(200, currentUser))
+
+    await expect(fetchCurrentUser({ token: 'abc' })).resolves.toEqual(currentUser)
+    expect(globalThis.fetch).toHaveBeenCalledWith('http://api.test/me', {
+      signal: undefined,
+      headers: { Authorization: 'Bearer abc' },
+    })
+  })
+})
 
 describe('registerUser (US-1-T-9)', () => {
   const originalFetch = globalThis.fetch

@@ -29,6 +29,7 @@ function partitionItemsByCategory(items: FoodItem[]): {
 
 interface InventoryListProps {
   items: FoodItem[]
+  userName?: string | null
   isLoading?: boolean
   error?: string | null
   isPreview?: boolean
@@ -40,7 +41,7 @@ interface InventoryListProps {
 }
 
 export function InventoryList({
-  items, isLoading = false, error = null, isPreview = false,
+  items, userName = null, isLoading = false, error = null, isPreview = false,
   onRetry, onAddFood, onScanFood, banner, renderItemAction,
 }: InventoryListProps) {
   const [entryView, setEntryView] = useState<'inventory' | 'choice' | 'manual'>('inventory')
@@ -50,7 +51,9 @@ export function InventoryList({
   return (
     <main className="mx-auto w-full max-w-3xl px-5 py-10 sm:px-8 sm:py-16">
       <header className="mb-10 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">My refrigerator</h1>
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+          {userName ? `Welcome back, ${userName}` : 'Welcome back!'}
+        </h1>
         {isPreview && <span className="text-xs text-muted-foreground">Preview data</span>}
       </header>
 

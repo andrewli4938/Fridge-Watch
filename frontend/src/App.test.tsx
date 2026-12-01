@@ -58,7 +58,7 @@ async function signIn() {
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'demo@example.com' } })
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'demo' } })
   fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
-  await screen.findByRole('heading', { name: 'My refrigerator' })
+  await screen.findByRole('heading', { name: /^Welcome back/ })
 }
 // Log out now sits inside the top-bar Account menu (US-1-T-14). `hidden` reaches it while a dialog is open.
 async function logOut({ hidden = false } = {}) {
@@ -111,8 +111,8 @@ describe('inventory opened actions', () => {
     await loadInventory()
     fetchMock.mockResolvedValueOnce(reply(opened))
     fireEvent.click(openButton())
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
-    const [url, options] = fetchMock.mock.calls[2]
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4))
+    const [url, options] = fetchMock.mock.calls[3]
     expect(url).toBe('http://localhost:8000/items/1')
     expect(options?.method).toBe('PATCH')
     expect(options?.headers).toMatchObject({ 'Content-Type': 'application/json', Authorization: 'Bearer abc' })
@@ -180,7 +180,7 @@ describe('inventory opened actions', () => {
     fireEvent.click(button)
     expect(button).toBeDisabled()
     fireEvent.click(button)
-    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(fetchMock).toHaveBeenCalledTimes(4)
     await act(async () => { pending.resolve(reply(opened)) })
     expect(openButton()).toBeEnabled()
   })
@@ -457,9 +457,9 @@ describe('scan and review navigation (US-7-T-1)', () => {
     await loadInventory()
     fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
     expect(screen.getByRole('button', { name: 'Review' })).toBeVisible()
-    expect(screen.queryByRole('heading', { name: 'My refrigerator' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Welcome back!' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Back to inventory' }))
-    expect(screen.getByRole('heading', { name: 'My refrigerator' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Welcome back!' })).toBeVisible()
   })
 
   it('US-7-T-1 AC2 Review on the scanner opens the review screen with the scanned rows', async () => {
@@ -476,7 +476,7 @@ describe('scan and review navigation (US-7-T-1)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Scan food' }))
     fireEvent.click(screen.getByRole('button', { name: 'Review' }))
     fireEvent.click(screen.getByRole('button', { name: 'Back to inventory' }))
-    expect(screen.getByRole('heading', { name: 'My refrigerator' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Welcome back!' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Milk' })).toBeVisible()
     expect(fetchMock.mock.calls.length).toBe(callsBefore)
   })
@@ -519,8 +519,8 @@ describe('saving reviewed rows (US-7-T-2)', () => {
     await reviewOneRow()
     fetchMock.mockResolvedValueOnce(reply([savedYogurt], 201))
     fireEvent.click(screen.getByRole('button', { name: 'Save all' }))
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
-    const [url, options] = fetchMock.mock.calls[2]
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4))
+    const [url, options] = fetchMock.mock.calls[3]
     expect(url).toBe('http://localhost:8000/items/batch')
     expect(options?.headers).toMatchObject({ Authorization: 'Bearer abc' })
     expect(JSON.parse(options?.body as string)).toEqual([{
@@ -533,7 +533,7 @@ describe('saving reviewed rows (US-7-T-2)', () => {
     await reviewOneRow()
     fetchMock.mockResolvedValueOnce(reply([savedYogurt, { ...savedYogurt, id: 11 }], 201))
     fireEvent.click(screen.getByRole('button', { name: 'Save all' }))
-    await screen.findByRole('heading', { name: 'My refrigerator' })
+    await screen.findByRole('heading', { name: 'Welcome back!' })
     expect(screen.getAllByRole('button', { name: 'Yogurt' })).toHaveLength(2)
     for (const name of ['Milk', 'Soup', 'Peas']) expect(screen.getByRole('button', { name })).toBeVisible()
     const yogurtRow = screen.getAllByRole('button', { name: 'Yogurt' })[0].closest('tr')!
@@ -565,7 +565,7 @@ describe('App token checks (US-1-T-11)', () => {
     fireEvent.click(deleteButton())
 
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Milk' })).not.toBeInTheDocument())
-    const [url, options] = fetchMock.mock.calls[2]
+    const [url, options] = fetchMock.mock.calls[3]
     expect(url).toBe('http://localhost:8000/items/1')
     expect(options?.method).toBe('DELETE')
     expect(options?.headers).toMatchObject({ Authorization: 'Bearer abc' })
@@ -636,8 +636,10 @@ describe('App token checks (US-1-T-11)', () => {
   it('US-1-T-11 AC10 signing in after a 401 uses the new token', async () => {
     fetchMock.mockResolvedValueOnce(reply({ access_token: 'abc', token_type: 'bearer' }))
     fetchMock.mockResolvedValueOnce(refused())
+    fetchMock.mockResolvedValueOnce(reply({ id: 1, email: 'demo@example.com', name: null }))
     fetchMock.mockResolvedValueOnce(reply({ access_token: 'def', token_type: 'bearer' }))
     fetchMock.mockResolvedValueOnce(reply([milk]))
+    fetchMock.mockResolvedValueOnce(reply({ id: 1, email: 'demo@example.com', name: null }))
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'demo@example.com' } })
@@ -671,7 +673,7 @@ describe('App token checks (US-1-T-11)', () => {
 
     await act(async () => { pending.resolve(reply({ ...milk, id: 9, name: 'Eggs' }, 201)) })
 
-    expect(fetchMock.mock.calls[2][1]?.signal?.aborted).toBe(true)
+    expect(fetchMock.mock.calls[3][1]?.signal?.aborted).toBe(true)
     expect(screen.queryByRole('button', { name: 'Eggs' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Account' })).toBeVisible()
   })
@@ -737,7 +739,7 @@ describe('App staying signed in (US-1-T-12)', () => {
 
     render(<App />)
 
-    expect(screen.getByRole('heading', { name: 'My refrigerator' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Welcome back!' })).toBeVisible()
     expect(screen.getByText('Loading your food…')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Sign in' })).not.toBeInTheDocument()
   })
@@ -880,11 +882,93 @@ describe('App welcome navigation (US-16-T-1)', () => {
 
     render(<App />)
 
-    expect(screen.getByRole('heading', { name: 'My refrigerator' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Welcome back!' })).toBeVisible()
     expect(screen.queryByRole('heading', { name: 'Know what’s fresh. Use what you have.' })).not.toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith('http://api.test/items', expect.objectContaining({
       headers: { Authorization: 'Bearer saved' },
     }))
+  })
+})
+
+describe('App personalized inventory greeting (US-16-T-2)', () => {
+  const SAVED = 'fridgewatch.accessToken'
+
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', 'http://api.test')
+    vi.stubGlobal('fetch', fetchMock)
+    fetchMock.mockReset()
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  function respondWithProfile(profile: unknown, profileStatus = 200) {
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.endsWith('/items')) return reply([milk])
+      if (url.endsWith('/me')) return reply(profile, profileStatus)
+      throw new Error(`Unexpected request: ${url}`)
+    })
+  }
+
+  it('US-16-T-2 AC2 shows the saved user name in the inventory greeting', async () => {
+    sessionStorage.setItem(SAVED, 'saved')
+    respondWithProfile({ id: 7, email: 'sam@example.com', name: 'Sam' })
+
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { name: 'Welcome back, Sam' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Milk' })).toBeVisible()
+    expect(fetchMock).toHaveBeenCalledWith('http://api.test/me', expect.objectContaining({
+      headers: { Authorization: 'Bearer saved' },
+    }))
+  })
+
+  it.each([
+    ['a null name', { id: 8, email: 'noname@example.com', name: null }, 200],
+    ['a profile server failure', { detail: 'Server unavailable' }, 500],
+  ])('US-16-T-2 AC3 keeps the inventory usable with %s', async (_case, profile, status) => {
+    sessionStorage.setItem(SAVED, 'saved')
+    respondWithProfile(profile, status)
+
+    render(<App />)
+
+    expect(await screen.findByRole('button', { name: 'Milk' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Welcome back!' })).toBeVisible()
+  })
+
+  it('US-16-T-2 AC4 clears a refused saved session and returns to welcome', async () => {
+    sessionStorage.setItem(SAVED, 'expired')
+    respondWithProfile({ detail: 'Not authenticated' }, 401)
+
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { name: 'Know what’s fresh. Use what you have.' })).toBeVisible()
+    expect(sessionStorage.getItem(SAVED)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Account' })).not.toBeInTheDocument()
+  })
+
+  it('US-16-T-2 AC5 preserves signed-out welcome copy and shows the name only after sign-in', async () => {
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.endsWith('/auth/login')) return reply({ access_token: 'abc', token_type: 'bearer' })
+      if (url.endsWith('/items')) return reply([milk])
+      if (url.endsWith('/me')) return reply({ id: 7, email: 'sam@example.com', name: 'Sam' })
+      throw new Error(`Unexpected request: ${url}`)
+    })
+    render(<App />)
+
+    expect(screen.getByRole('heading', { name: 'Know what’s fresh. Use what you have.' })).toBeVisible()
+    expect(screen.getByText('Track what’s in your refrigerator and see what needs attention before it expires.')).toBeVisible()
+    expect(fetchMock).not.toHaveBeenCalled()
+
+    await signIn()
+
+    expect(await screen.findByRole('heading', { name: 'Welcome back, Sam' })).toBeVisible()
   })
 })
 
@@ -911,7 +995,7 @@ describe('App session handling (US-14-T-3)', () => {
     render(<App />)
 
     expect(await screen.findByRole('button', { name: 'Milk' })).toBeVisible()
-    expect(screen.getByRole('heading', { name: 'My refrigerator' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Welcome back!' })).toBeVisible()
     expect(screen.queryByRole('heading', { name: 'Know what’s fresh. Use what you have.' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Sign in' })).not.toBeInTheDocument()
 
@@ -925,7 +1009,7 @@ describe('App session handling (US-14-T-3)', () => {
     expect(screen.getByRole('heading', { name: 'Know what’s fresh. Use what you have.' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Create account' })).toBeVisible()
-    expect(screen.queryByRole('heading', { name: 'My refrigerator' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Welcome back!' })).not.toBeInTheDocument()
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
@@ -943,7 +1027,7 @@ describe('App session handling (US-14-T-3)', () => {
     expect(await screen.findByRole('heading', { name: 'Know what’s fresh. Use what you have.' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Create account' })).toBeVisible()
-    expect(screen.queryByRole('heading', { name: 'My refrigerator' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Welcome back!' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Account' })).not.toBeInTheDocument()
     expect(sessionStorage.getItem(SAVED)).toBeNull()
   })
@@ -956,7 +1040,7 @@ describe('App session handling (US-14-T-3)', () => {
 
     expect(await screen.findByRole('heading', { name: 'Know what’s fresh. Use what you have.' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeVisible()
-    expect(screen.queryByRole('heading', { name: 'My refrigerator' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Welcome back!' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Account' })).not.toBeInTheDocument()
     expect(sessionStorage.getItem(SAVED)).toBeNull()
   })
@@ -1014,7 +1098,7 @@ describe('food entry navigation', () => {
     expect(screen.queryByRole('heading', { name: 'Scan Products' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
   })
 
   it('US-9-T-7 AC2 opens manual entry with Fridge storage and cancels without saving', async () => {
@@ -1025,7 +1109,7 @@ describe('food entry navigation', () => {
     expect(within(storage).getAllByRole('option').map((option) => option.textContent)).toEqual(['Fridge', 'Freezer'])
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
   })
 
   it.each(['dairy', ''] as const)('US-9-T-7 AC3 AC4 submits food type "%s" and displays the backend date without losing inventory', async (foodType) => {
@@ -1057,7 +1141,7 @@ describe('food entry navigation', () => {
     enterManually()
     fireEvent.change(screen.getByLabelText('Food name'), { target: { value: name } })
     submitFood()
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
     expect(screen.getByRole('dialog')).toBeVisible()
   })
 
@@ -1079,7 +1163,7 @@ describe('food entry navigation', () => {
     const pendingButton = screen.getByRole('button', { name: 'Adding…' })
     expect(pendingButton).toBeDisabled()
     fireEvent.click(pendingButton)
-    expect(fetchMock).toHaveBeenCalledTimes(4)
+    expect(fetchMock).toHaveBeenCalledTimes(5)
     await act(async () => { finish(reply({ ...savedItem, id: 11, name: 'Yogurt' }, 201)) })
     expect(await screen.findByRole('button', { name: 'Yogurt' })).toBeVisible()
   })
@@ -1124,7 +1208,7 @@ describe('food entry navigation', () => {
     fetchMock.mockResolvedValueOnce(reply({ barcode: '012345678901', name: 'Scanned milk', food_type: 'dairy' }))
     fireEvent.click(fallback.getByRole('button', { name: 'Submit barcode' }))
     await screen.findByText('Scanned milk')
-    expect(fetchMock.mock.calls[2][1]?.headers).toMatchObject({ Authorization: 'Bearer abc' })
+    expect(fetchMock.mock.calls[3][1]?.headers).toMatchObject({ Authorization: 'Bearer abc' })
     fireEvent.click(screen.getByRole('button', { name: /Review/ }))
     expect(screen.getByRole('heading', { name: 'Review scanned food' })).toBeVisible()
     expect(screen.getByLabelText('Name for row 1')).toHaveValue('Scanned milk')
@@ -1132,8 +1216,8 @@ describe('food entry navigation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save all' }))
     expect(await screen.findByRole('button', { name: 'Scanned milk' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Existing milk' })).toBeVisible()
-    expect(fetchMock.mock.calls[3][0]).toBe('http://api.test/items/batch')
-    expect(fetchMock.mock.calls[3][1]?.headers).toMatchObject({ Authorization: 'Bearer abc' })
+    expect(fetchMock.mock.calls[4][0]).toBe('http://api.test/items/batch')
+    expect(fetchMock.mock.calls[4][1]?.headers).toMatchObject({ Authorization: 'Bearer abc' })
   })
 
   it('US-15-T-1 AC4 renders only Fridge and Freezer sections while keeping Unknown status badge', async () => {

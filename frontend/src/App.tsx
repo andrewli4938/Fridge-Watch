@@ -11,7 +11,7 @@ import { ScannerPage, type HandoffRow } from '@/pages/ScannerPage'
 import { Welcome } from '@/pages/Welcome'
 import { Button } from '@/components/ui/Button'
 import { AddToHomeScreenHint } from '@/components/AddToHomeScreenHint'
-import { UnauthorizedError, createItem, createItemsBatch, fetchItems, loginUser, registerUser } from '@/api'
+import { UnauthorizedError, createItem, createItemsBatch, fetchCurrentUser, fetchItems, loginUser, registerUser } from '@/api'
 import { previewItems } from '@/data/previewItems'
 import { clearSavedToken, readSavedToken, saveToken } from '@/lib/savedToken'
 import { shouldShowAddToHomeScreenHint } from '@/lib/shouldShowAddToHomeScreenHint'
@@ -30,6 +30,7 @@ export function App() {
   const [token, setToken] = useState<string | null>(() => (isPreview ? null : readSavedToken()))
   const [isLoggedIn, setIsLoggedIn] = useState(token !== null)
   const [items, setItems] = useState<FoodItem[]>(isPreview ? previewItems : [])
+  const [currentUserName, setCurrentUserName] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(!isPreview)
   const [error, setError] = useState<string | null>(null)
   const [requestNumber, setRequestNumber] = useState(0)
@@ -56,6 +57,7 @@ export function App() {
     setIsLoggedIn(false)
     // Clear the food so the next account to sign in never sees this one's.
     setItems(isPreview ? previewItems : [])
+    setCurrentUserName(null)
     setReviewRows([])
     setError(null)
     setScreen('inventory')
@@ -75,11 +77,26 @@ export function App() {
       .then(setItems)
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return
-        if (cause instanceof UnauthorizedError) handleUnauthorized()
+        if (cause instanceof UnauthorizedError) {
+          controller.abort()
+          handleUnauthorized()
+        }
         else setError(cause instanceof Error ? cause.message : 'Could not load your food. Please try again.')
       })
       .finally(() => {
         if (!controller.signal.aborted) setIsLoading(false)
+      })
+
+    fetchCurrentUser({ signal: controller.signal, token: token ?? undefined })
+      .then((user) => {
+        if (!controller.signal.aborted) setCurrentUserName(user.name)
+      })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted) return
+        if (cause instanceof UnauthorizedError) {
+          controller.abort()
+          handleUnauthorized()
+        }
       })
 
     return () => controller.abort()
@@ -207,6 +224,7 @@ export function App() {
       {screen === 'inventory' && (
         <InventoryList
           items={items}
+          userName={currentUserName}
           onScanFood={() => setScreen('scanner')}
           onAddFood={async (newItem: NewFoodItem) => {
             if (isPreview) {

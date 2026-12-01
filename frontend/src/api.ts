@@ -1,11 +1,39 @@
 import type { FoodItem, NewBatchItem, NewFoodItem } from '@/types/foodItem'
 
-// Thrown on any 401 from an inventory or product call, so the app can return to login.
+// Thrown on any 401 from an authenticated call, so the app can return to login.
 export class UnauthorizedError extends Error {}
 
-interface FetchItemsOptions {
+interface AuthenticatedRequestOptions {
   signal?: AbortSignal
   token?: string
+}
+
+export interface CurrentUser {
+  id: number
+  email: string
+  name: string | null
+}
+
+export async function fetchCurrentUser({ signal, token }: AuthenticatedRequestOptions = {}): Promise<CurrentUser> {
+  const baseUrl = import.meta.env.VITE_API_URL?.replace(/\/+$/, '')
+  if (!baseUrl) throw new Error('The profile service is not configured.')
+
+  const response = await fetch(`${baseUrl}/me`, {
+    signal,
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+  })
+
+  if (response.status === 401) throw new UnauthorizedError('Please sign in again.')
+  if (!response.ok) throw new Error('Could not load your profile.')
+
+  const user: unknown = await response.json().catch(() => null)
+  if (user === null || typeof user !== 'object') throw new Error('Could not load your profile.')
+  const fields = user as Record<string, unknown>
+  if (typeof fields.id !== 'number' || typeof fields.email !== 'string' ||
+      (fields.name !== null && typeof fields.name !== 'string')) {
+    throw new Error('Could not load your profile.')
+  }
+  return user as CurrentUser
 }
 
 interface CreateItemOptions {
@@ -88,7 +116,7 @@ function isFoodItem(value: unknown): value is FoodItem {
     (item.effective_expiration_date === null || typeof item.effective_expiration_date === 'string')
 }
 
-export async function fetchItems({ signal, token }: FetchItemsOptions = {}): Promise<FoodItem[]> {
+export async function fetchItems({ signal, token }: AuthenticatedRequestOptions = {}): Promise<FoodItem[]> {
   const baseUrl = import.meta.env.VITE_API_URL?.replace(/\/+$/, '')
   if (!baseUrl) throw new Error('The inventory service is not configured.')
 
