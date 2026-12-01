@@ -11,7 +11,7 @@ import { ScannerPage, type HandoffRow } from '@/pages/ScannerPage'
 import { Welcome } from '@/pages/Welcome'
 import { Button } from '@/components/ui/Button'
 import { AddToHomeScreenHint } from '@/components/AddToHomeScreenHint'
-import { UnauthorizedError, createCategory, createItem, createItemsBatch, deleteCategory, fetchCategories, fetchItems, loginUser, registerUser } from '@/api'
+import { UnauthorizedError, createCategory, createItem, createItemsBatch, deleteCategory, fetchCategories, fetchCurrentUser, fetchItems, loginUser, registerUser } from '@/api'
 import { previewItems } from '@/data/previewItems'
 import { clearSavedToken, readSavedToken, saveToken } from '@/lib/savedToken'
 import { shouldShowAddToHomeScreenHint } from '@/lib/shouldShowAddToHomeScreenHint'
@@ -31,6 +31,7 @@ export function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(token !== null)
   const [items, setItems] = useState<FoodItem[]>(isPreview ? previewItems : [])
   const [categories, setCategories] = useState<CustomCategory[]>([])
+  const [currentUserName, setCurrentUserName] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(!isPreview)
   const [error, setError] = useState<string | null>(null)
   const [requestNumber, setRequestNumber] = useState(0)
@@ -58,12 +59,13 @@ export function App() {
     // Clear the food so the next account to sign in never sees this one's.
     setItems(isPreview ? previewItems : [])
     setCategories([])
+    setCurrentUserName(null)
     setReviewRows([])
     setError(null)
     setScreen('inventory')
-    // "Log out" returns to the welcome page (US-1-T-14). A refused request still shows login with
-    // its notice; where that lands belongs to the Sprint 4 session task.
-    setView(loginNotice === null ? 'welcome' : 'login')
+    // Both "Log out" and an unauthorized (401) response return to the welcome page
+    // and clear the active session (US-14-T-3, docs/planning/sprint4-plan.txt).
+    setView('welcome')
     setNotice(loginNotice)
   }, [isPreview, session, token])
   // The server refused the token (expired or invalid), so the user must sign in again.
@@ -82,11 +84,26 @@ export function App() {
       })
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return
-        if (cause instanceof UnauthorizedError) handleUnauthorized()
+        if (cause instanceof UnauthorizedError) {
+          controller.abort()
+          handleUnauthorized()
+        }
         else setError(cause instanceof Error ? cause.message : 'Could not load your food. Please try again.')
       })
       .finally(() => {
         if (!controller.signal.aborted) setIsLoading(false)
+      })
+
+    fetchCurrentUser({ signal: controller.signal, token: token ?? undefined })
+      .then((user) => {
+        if (!controller.signal.aborted) setCurrentUserName(user.name)
+      })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted) return
+        if (cause instanceof UnauthorizedError) {
+          controller.abort()
+          handleUnauthorized()
+        }
       })
 
     return () => controller.abort()
@@ -217,6 +234,7 @@ export function App() {
         <InventoryList
           items={items}
           categories={categories}
+          userName={currentUserName}
           onScanFood={() => setScreen('scanner')}
           onCreateCategory={async (name: string, parent: FoodCategory) => {
             if (isPreview) {

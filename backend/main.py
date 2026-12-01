@@ -22,7 +22,11 @@ from backend.auth import (
 from backend.database import Base, engine, SessionLocal, get_db
 from backend.expiration import calculate_effective_expiration_date, calculate_status
 from backend.migrations import run_migrations
-from backend.product_lookup import ProductLookupError, fetch_open_food_facts_product
+from backend.product_lookup import (
+    ProductLookupError,
+    fetch_open_food_facts_product,
+    fetch_usda_product,
+)
 import backend.models  # noqa: F401 — ensures models are registered
 from backend.models import Category, FoodItem, Product, User
 
@@ -148,9 +152,16 @@ Base.metadata.create_all(bind=engine)
 run_migrations(engine)
 app = FastAPI()
 
+ALLOWED_ORIGINS = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "https://fridgewatch.vercel.app",
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_origin_regex=r"^https:\/\/.*\.vercel\.app$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -424,6 +435,9 @@ def get_product(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Product lookup service is unavailable",
         ) from error
+
+    if product_data is None:
+        product_data = fetch_usda_product(barcode)
 
     if product_data is None:
         raise HTTPException(
