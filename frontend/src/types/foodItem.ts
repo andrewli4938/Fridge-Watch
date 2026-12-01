@@ -1,6 +1,12 @@
 export type FoodStatus = 'fresh' | 'expiring_soon' | 'expired' | 'unknown'
 export type FoodCategory = 'fridge' | 'freezer'
 
+export interface CustomCategory {
+  id: number
+  name: string
+  parent: FoodCategory
+}
+
 export interface FoodItem {
   id: number
   name: string
@@ -10,9 +16,9 @@ export interface FoodItem {
   effective_expiration_date: string | null
   status: FoodStatus
   category: FoodCategory
+  category_id?: number | null
   food_type?: FoodType | null
   barcode?: string | null
-
 }
 
 export type NewFoodItem = Omit<FoodItem, 'id' | 'effective_expiration_date' | 'status'>
@@ -25,6 +31,7 @@ export type FoodType = (typeof FOOD_TYPES)[number]
 export interface NewBatchItem {
   name: string
   category: FoodCategory
+  category_id?: number | null
   food_type: FoodType | null
   barcode: string | null
   printed_expiration_date: string | null

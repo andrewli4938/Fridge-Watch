@@ -68,6 +68,8 @@ async function logOut({ hidden = false } = {}) {
 async function loadInventory() {
   fetchMock.mockResolvedValueOnce(reply({ access_token: 'abc', token_type: 'bearer' }))
   fetchMock.mockResolvedValueOnce(reply([milk, soup, peas]))
+  fetchMock.mockResolvedValueOnce(reply({ id: 1, email: 'demo@example.com', name: null }))
+  fetchMock.mockResolvedValueOnce(reply([]))
   render(<App />)
   await signIn()
   await screen.findByRole('button', { name: 'Milk' })
@@ -111,8 +113,8 @@ describe('inventory opened actions', () => {
     await loadInventory()
     fetchMock.mockResolvedValueOnce(reply(opened))
     fireEvent.click(openButton())
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4))
-    const [url, options] = fetchMock.mock.calls[3]
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(5))
+    const [url, options] = fetchMock.mock.calls[4]
     expect(url).toBe('http://localhost:8000/items/1')
     expect(options?.method).toBe('PATCH')
     expect(options?.headers).toMatchObject({ 'Content-Type': 'application/json', Authorization: 'Bearer abc' })
@@ -180,7 +182,7 @@ describe('inventory opened actions', () => {
     fireEvent.click(button)
     expect(button).toBeDisabled()
     fireEvent.click(button)
-    expect(fetchMock).toHaveBeenCalledTimes(4)
+    expect(fetchMock).toHaveBeenCalledTimes(5)
     await act(async () => { pending.resolve(reply(opened)) })
     expect(openButton()).toBeEnabled()
   })
@@ -519,8 +521,8 @@ describe('saving reviewed rows (US-7-T-2)', () => {
     await reviewOneRow()
     fetchMock.mockResolvedValueOnce(reply([savedYogurt], 201))
     fireEvent.click(screen.getByRole('button', { name: 'Save all' }))
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4))
-    const [url, options] = fetchMock.mock.calls[3]
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(5))
+    const [url, options] = fetchMock.mock.calls[4]
     expect(url).toBe('http://localhost:8000/items/batch')
     expect(options?.headers).toMatchObject({ Authorization: 'Bearer abc' })
     expect(JSON.parse(options?.body as string)).toEqual([{
@@ -565,7 +567,7 @@ describe('App token checks (US-1-T-11)', () => {
     fireEvent.click(deleteButton())
 
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Milk' })).not.toBeInTheDocument())
-    const [url, options] = fetchMock.mock.calls[3]
+    const [url, options] = fetchMock.mock.calls[4]
     expect(url).toBe('http://localhost:8000/items/1')
     expect(options?.method).toBe('DELETE')
     expect(options?.headers).toMatchObject({ Authorization: 'Bearer abc' })
@@ -640,6 +642,7 @@ describe('App token checks (US-1-T-11)', () => {
     fetchMock.mockResolvedValueOnce(reply({ access_token: 'def', token_type: 'bearer' }))
     fetchMock.mockResolvedValueOnce(reply([milk]))
     fetchMock.mockResolvedValueOnce(reply({ id: 1, email: 'demo@example.com', name: null }))
+    fetchMock.mockResolvedValueOnce(reply([]))
     render(<App />)
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'demo@example.com' } })
@@ -668,12 +671,14 @@ describe('App token checks (US-1-T-11)', () => {
     await logOut({ hidden: true })
     fetchMock.mockResolvedValueOnce(reply({ access_token: 'def', token_type: 'bearer' }))
     fetchMock.mockResolvedValueOnce(reply([soup]))
+    fetchMock.mockResolvedValueOnce(reply({ id: 1, email: 'demo@example.com', name: null }))
+    fetchMock.mockResolvedValueOnce(reply([]))
     await signIn()
     await screen.findByRole('button', { name: 'Soup' })
 
     await act(async () => { pending.resolve(reply({ ...milk, id: 9, name: 'Eggs' }, 201)) })
 
-    expect(fetchMock.mock.calls[3][1]?.signal?.aborted).toBe(true)
+    expect(fetchMock.mock.calls[4][1]?.signal?.aborted).toBe(true)
     expect(screen.queryByRole('button', { name: 'Eggs' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Account' })).toBeVisible()
   })
@@ -717,6 +722,8 @@ describe('App staying signed in (US-1-T-12)', () => {
   it('US-1-T-12 AC1 a reload after signing in shows the inventory with the saved token', async () => {
     await loadInventory()
     fetchMock.mockResolvedValueOnce(reply([milk]))
+    fetchMock.mockResolvedValueOnce(reply({ id: 1, email: 'demo@example.com', name: null }))
+    fetchMock.mockResolvedValueOnce(reply([]))
 
     reload()
 
@@ -751,6 +758,8 @@ describe('App staying signed in (US-1-T-12)', () => {
     expect(await screen.findByRole('heading', { name: 'Know what’s fresh. Use what you have.' })).toBeVisible()
     fetchMock.mockResolvedValueOnce(reply({ access_token: 'def', token_type: 'bearer' }))
     fetchMock.mockResolvedValueOnce(reply([milk]))
+    fetchMock.mockResolvedValueOnce(reply({ id: 1, email: 'demo@example.com', name: null }))
+    fetchMock.mockResolvedValueOnce(reply([]))
 
     await signIn()
 
@@ -817,6 +826,8 @@ describe('App staying signed in (US-1-T-12)', () => {
     const retry = await screen.findByRole('button', { name: 'Try again' })
     expect(sessionStorage.getItem(SAVED)).toBe('saved')
     fetchMock.mockResolvedValueOnce(reply([milk]))
+    fetchMock.mockResolvedValueOnce(reply({ id: 1, email: 'demo@example.com', name: null }))
+    fetchMock.mockResolvedValueOnce(reply([]))
     fireEvent.click(retry)
 
     expect(await screen.findByRole('button', { name: 'Milk' })).toBeVisible()
@@ -911,6 +922,7 @@ describe('App personalized inventory greeting (US-16-T-2)', () => {
       const url = String(input)
       if (url.endsWith('/items')) return reply([milk])
       if (url.endsWith('/me')) return reply(profile, profileStatus)
+      if (url.endsWith('/categories')) return reply([])
       throw new Error(`Unexpected request: ${url}`)
     })
   }
@@ -958,6 +970,7 @@ describe('App personalized inventory greeting (US-16-T-2)', () => {
       if (url.endsWith('/auth/login')) return reply({ access_token: 'abc', token_type: 'bearer' })
       if (url.endsWith('/items')) return reply([milk])
       if (url.endsWith('/me')) return reply({ id: 7, email: 'sam@example.com', name: 'Sam' })
+      if (url.endsWith('/categories')) return reply([])
       throw new Error(`Unexpected request: ${url}`)
     })
     render(<App />)
@@ -991,6 +1004,8 @@ describe('App session handling (US-14-T-3)', () => {
   it('US-14-T-3 AC4 reloading with a token in sessionStorage skips the welcome page and loads inventory', async () => {
     sessionStorage.setItem(SAVED, 'valid-session-token')
     fetchMock.mockResolvedValueOnce(reply([milk]))
+    fetchMock.mockResolvedValueOnce(reply({ id: 1, email: 'demo@example.com', name: null }))
+    fetchMock.mockResolvedValueOnce(reply([]))
 
     render(<App />)
 
@@ -1064,6 +1079,8 @@ describe('food entry navigation', () => {
     vi.stubGlobal('fetch', fetchMock)
     fetchMock.mockResolvedValueOnce(reply({ access_token: 'abc', token_type: 'bearer' }))
     fetchMock.mockResolvedValueOnce(reply([savedItem]))
+    fetchMock.mockResolvedValueOnce(reply({ id: 1, email: 'demo@example.com', name: null }))
+    fetchMock.mockResolvedValueOnce(reply([]))
     vi.resetModules()
     const { App } = await import('@/App')
     render(<App />)
@@ -1098,7 +1115,7 @@ describe('food entry navigation', () => {
     expect(screen.queryByRole('heading', { name: 'Scan Products' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(fetchMock).toHaveBeenCalledTimes(4)
   })
 
   it('US-9-T-7 AC2 opens manual entry with Fridge storage and cancels without saving', async () => {
@@ -1109,7 +1126,7 @@ describe('food entry navigation', () => {
     expect(within(storage).getAllByRole('option').map((option) => option.textContent)).toEqual(['Fridge', 'Freezer'])
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(fetchMock).toHaveBeenCalledTimes(4)
   })
 
   it.each(['dairy', ''] as const)('US-9-T-7 AC3 AC4 submits food type "%s" and displays the backend date without losing inventory', async (foodType) => {
@@ -1141,7 +1158,7 @@ describe('food entry navigation', () => {
     enterManually()
     fireEvent.change(screen.getByLabelText('Food name'), { target: { value: name } })
     submitFood()
-    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(fetchMock).toHaveBeenCalledTimes(4)
     expect(screen.getByRole('dialog')).toBeVisible()
   })
 
@@ -1163,7 +1180,7 @@ describe('food entry navigation', () => {
     const pendingButton = screen.getByRole('button', { name: 'Adding…' })
     expect(pendingButton).toBeDisabled()
     fireEvent.click(pendingButton)
-    expect(fetchMock).toHaveBeenCalledTimes(5)
+    expect(fetchMock).toHaveBeenCalledTimes(6)
     await act(async () => { finish(reply({ ...savedItem, id: 11, name: 'Yogurt' }, 201)) })
     expect(await screen.findByRole('button', { name: 'Yogurt' })).toBeVisible()
   })
@@ -1208,7 +1225,7 @@ describe('food entry navigation', () => {
     fetchMock.mockResolvedValueOnce(reply({ barcode: '012345678901', name: 'Scanned milk', food_type: 'dairy' }))
     fireEvent.click(fallback.getByRole('button', { name: 'Submit barcode' }))
     await screen.findByText('Scanned milk')
-    expect(fetchMock.mock.calls[3][1]?.headers).toMatchObject({ Authorization: 'Bearer abc' })
+    expect(fetchMock.mock.calls[4][1]?.headers).toMatchObject({ Authorization: 'Bearer abc' })
     fireEvent.click(screen.getByRole('button', { name: /Review/ }))
     expect(screen.getByRole('heading', { name: 'Review scanned food' })).toBeVisible()
     expect(screen.getByLabelText('Name for row 1')).toHaveValue('Scanned milk')
@@ -1216,8 +1233,8 @@ describe('food entry navigation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save all' }))
     expect(await screen.findByRole('button', { name: 'Scanned milk' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Existing milk' })).toBeVisible()
-    expect(fetchMock.mock.calls[4][0]).toBe('http://api.test/items/batch')
-    expect(fetchMock.mock.calls[4][1]?.headers).toMatchObject({ Authorization: 'Bearer abc' })
+    expect(fetchMock.mock.calls[5][0]).toBe('http://api.test/items/batch')
+    expect(fetchMock.mock.calls[5][1]?.headers).toMatchObject({ Authorization: 'Bearer abc' })
   })
 
   it('US-15-T-1 AC4 renders only Fridge and Freezer sections while keeping Unknown status badge', async () => {
@@ -1228,6 +1245,8 @@ describe('food entry navigation', () => {
       { ...savedItem, effective_expiration_date: null, status: 'unknown' },
       { ...savedItem, id: 2, name: 'Peas', category: 'freezer' },
     ]))
+    fetchMock.mockResolvedValueOnce(reply({ id: 1, email: 'demo@example.com', name: null }))
+    fetchMock.mockResolvedValueOnce(reply([]))
     vi.resetModules()
     const { App } = await import('@/App')
     render(<App />)
@@ -1253,6 +1272,48 @@ describe('food entry navigation', () => {
     const storage = screen.getByLabelText('Storage location') as HTMLSelectElement
     expect(storage).toHaveValue('fridge')
     expect(Array.from(storage.options).map((option) => option.value)).toEqual(['fridge', 'freezer'])
+  })
+
+  it('US-15-T-2 AC5 AC6 creates custom category, assigns item to it, hides Mark as opened for freezer parent, and moves item on delete', async () => {
+    vi.stubEnv('VITE_API_URL', 'http://api.test')
+    vi.stubGlobal('fetch', fetchMock)
+    fetchMock.mockResolvedValueOnce(reply({ access_token: 'abc', token_type: 'bearer' }))
+    fetchMock.mockResolvedValueOnce(reply([]))
+    fetchMock.mockResolvedValueOnce(reply({ id: 1, email: 'demo@example.com', name: null }))
+    fetchMock.mockResolvedValueOnce(reply([]))
+    vi.resetModules()
+    const { App } = await import('@/App')
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'demo@example.com' } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password123' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'New category' }))
+    fireEvent.change(screen.getByLabelText('Category name'), { target: { value: 'Deep Freeze' } })
+    fireEvent.change(screen.getByLabelText('Parent location'), { target: { value: 'freezer' } })
+    fetchMock.mockResolvedValueOnce(reply({ id: 7, name: 'Deep Freeze', parent: 'freezer' }, 201))
+    fireEvent.click(screen.getByRole('button', { name: 'Create category' }))
+
+    expect(await screen.findByRole('heading', { name: 'Deep Freeze' })).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add food' }))
+    enterManually()
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText('Food name'), { target: { value: 'Gelato' } })
+    fireEvent.change(within(dialog).getByLabelText('Storage location'), { target: { value: 'custom:7' } })
+    fetchMock.mockResolvedValueOnce(reply({
+      ...savedItem, id: 20, name: 'Gelato', category: 'freezer', category_id: 7,
+    }, 201))
+    submitFood()
+
+    const gelatoBtn = await screen.findByRole('button', { name: 'Gelato' })
+    expect(within(gelatoBtn.closest('tr')!).queryByRole('button', { name: /Mark as opened/ })).not.toBeInTheDocument()
+
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }))
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Deep Freeze category' }))
+
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Deep Freeze' })).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'Gelato' })).toBeVisible()
   })
 
 })

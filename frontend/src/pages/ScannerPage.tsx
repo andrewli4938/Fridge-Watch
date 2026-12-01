@@ -8,6 +8,7 @@ import { ReviewButton } from '@/components/ReviewButton'
 import { useBarcodeDebounce } from '@/hooks/useBarcodeDebounce'
 import { UnauthorizedError } from '@/api'
 import { getProduct } from '@/services/productApi'
+import type { CustomCategory } from '@/types/foodItem'
 
 /**
  * Agreed Handoff Contract with Andrew (US-2.4) for Review Screen:
@@ -16,6 +17,7 @@ import { getProduct } from '@/services/productApi'
  *   - barcode: string | null
  *   - name: string
  *   - category: 'fridge' | 'freezer'
+ *   - category_id?: number | null
  *   - food_type: string | null
  * Compatible with POST /items/batch in docs/api-contract.md.
  * Rows with empty name are passed through for the review screen to handle/block.
@@ -24,10 +26,12 @@ export interface HandoffRow {
   barcode: string | null
   name: string
   category: StorageLocation
+  category_id?: number | null
   food_type: string | null
 }
 
 export interface ScannerPageProps {
+  categories?: CustomCategory[]
   onScan?: (barcode: string) => void
   onReview?: (rows: HandoffRow[]) => void
   // The sign-in token, sent with each product lookup.
@@ -38,8 +42,9 @@ export interface ScannerPageProps {
   onUnauthorized?: () => void
 }
 
-export function ScannerPage({ onScan, onReview, token, signal, onUnauthorized }: ScannerPageProps) {
+export function ScannerPage({ categories = [], onScan, onReview, token, signal, onUnauthorized }: ScannerPageProps) {
   const [currentLocation, setCurrentLocation] = useState<StorageLocation>('fridge')
+  const [currentCategoryId, setCurrentCategoryId] = useState<number | null>(null)
   const [rows, setRows] = useState<ScannedRow[]>([])
   const [isCameraActive, setIsCameraActive] = useState(false)
   const [isFlashing, setIsFlashing] = useState(false)
@@ -79,6 +84,7 @@ export function ScannerPage({ onScan, onReview, token, signal, onUnauthorized }:
         name: '',
         food_type: null,
         category: currentLocation,
+        ...(currentCategoryId !== null ? { category_id: currentCategoryId } : {}),
         loading: true,
       }
 
@@ -126,7 +132,7 @@ export function ScannerPage({ onScan, onReview, token, signal, onUnauthorized }:
         if (isUnauthorized) onUnauthorized?.()
       }
     },
-    [currentLocation, onScan, shouldAccept, markDecoded, triggerFlash, token, signal, onUnauthorized]
+    [currentLocation, currentCategoryId, onScan, shouldAccept, markDecoded, triggerFlash, token, signal, onUnauthorized]
   )
 
   useEffect(() => {
@@ -195,10 +201,11 @@ export function ScannerPage({ onScan, onReview, token, signal, onUnauthorized }:
       name: '',
       food_type: null,
       category: currentLocation,
+      ...(currentCategoryId !== null ? { category_id: currentCategoryId } : {}),
       loading: false,
     }
     setRows((prev) => [...prev, blankRow])
-  }, [currentLocation])
+  }, [currentLocation, currentCategoryId])
 
   const handleRemove = useCallback((id: string) => {
     setRows((prev) => prev.filter((row) => row.id !== id))
@@ -213,10 +220,11 @@ export function ScannerPage({ onScan, onReview, token, signal, onUnauthorized }:
   const handleReview = useCallback(() => {
     if (rows.length === 0) return
     const handoffRows: HandoffRow[] = rows.map(
-      ({ barcode, name, category, food_type }) => ({
+      ({ barcode, name, category, category_id, food_type }) => ({
         barcode,
         name,
         category,
+        ...(category_id != null ? { category_id } : {}),
         food_type,
       })
     )
@@ -251,7 +259,13 @@ export function ScannerPage({ onScan, onReview, token, signal, onUnauthorized }:
         <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
           <LocationPicker
             value={currentLocation}
+            categoryId={currentCategoryId}
+            categories={categories}
             onChange={setCurrentLocation}
+            onCategoryChange={(nextCategory, nextCategoryId) => {
+              setCurrentLocation(nextCategory)
+              setCurrentCategoryId(nextCategoryId)
+            }}
           />
         </div>
 
@@ -283,6 +297,7 @@ export function ScannerPage({ onScan, onReview, token, signal, onUnauthorized }:
         {/* Scan Session List */}
         <ScanSessionList
           rows={rows}
+          categories={categories}
           onRemove={handleRemove}
           onNameChange={handleNameChange}
           onAddBlank={handleAddBlank}

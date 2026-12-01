@@ -11,11 +11,11 @@ import { ScannerPage, type HandoffRow } from '@/pages/ScannerPage'
 import { Welcome } from '@/pages/Welcome'
 import { Button } from '@/components/ui/Button'
 import { AddToHomeScreenHint } from '@/components/AddToHomeScreenHint'
-import { UnauthorizedError, createItem, createItemsBatch, fetchCurrentUser, fetchItems, loginUser, registerUser } from '@/api'
+import { UnauthorizedError, createCategory, createItem, createItemsBatch, deleteCategory, fetchCategories, fetchCurrentUser, fetchItems, loginUser, registerUser } from '@/api'
 import { previewItems } from '@/data/previewItems'
 import { clearSavedToken, readSavedToken, saveToken } from '@/lib/savedToken'
 import { shouldShowAddToHomeScreenHint } from '@/lib/shouldShowAddToHomeScreenHint'
-import type { FoodItem, NewFoodItem } from '@/types/foodItem'
+import type { CustomCategory, FoodCategory, FoodItem, NewFoodItem } from '@/types/foodItem'
 
 function isStandaloneMode() {
   const safariNavigator = navigator as Navigator & { standalone?: boolean }
@@ -30,6 +30,7 @@ export function App() {
   const [token, setToken] = useState<string | null>(() => (isPreview ? null : readSavedToken()))
   const [isLoggedIn, setIsLoggedIn] = useState(token !== null)
   const [items, setItems] = useState<FoodItem[]>(isPreview ? previewItems : [])
+  const [categories, setCategories] = useState<CustomCategory[]>([])
   const [currentUserName, setCurrentUserName] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(!isPreview)
   const [error, setError] = useState<string | null>(null)
@@ -57,6 +58,7 @@ export function App() {
     setIsLoggedIn(false)
     // Clear the food so the next account to sign in never sees this one's.
     setItems(isPreview ? previewItems : [])
+    setCategories([])
     setCurrentUserName(null)
     setReviewRows([])
     setError(null)
@@ -74,7 +76,12 @@ export function App() {
     const controller = new AbortController()
 
     fetchItems({ signal: controller.signal, token: token ?? undefined })
-      .then(setItems)
+      .then(async (loadedItems) => {
+        if (controller.signal.aborted) return
+        setItems(loadedItems)
+        const loadedCategories = await fetchCategories({ signal: controller.signal, token: token ?? undefined })
+        if (!controller.signal.aborted) setCategories(loadedCategories)
+      })
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return
         if (cause instanceof UnauthorizedError) {
@@ -191,6 +198,7 @@ export function App() {
           <ScannerPage
             token={token ?? undefined}
             signal={session.signal}
+            categories={categories}
             onUnauthorized={handleUnauthorized}
             onReview={(rows) => {
               setReviewRows(rows)
@@ -202,6 +210,7 @@ export function App() {
       {screen === 'review' && (
         <ReviewPage
           rows={reviewRows}
+          categories={categories}
           onBack={() => setScreen('inventory')}
           onSave={async (batch) => {
             // A failed save throws here, and ReviewPage shows the message and keeps the edits.
@@ -224,8 +233,48 @@ export function App() {
       {screen === 'inventory' && (
         <InventoryList
           items={items}
+          categories={categories}
           userName={currentUserName}
           onScanFood={() => setScreen('scanner')}
+          onCreateCategory={async (name: string, parent: FoodCategory) => {
+            if (isPreview) {
+              setCategories((current) => [
+                ...current,
+                { id: Math.max(0, ...current.map((cat) => cat.id)) + 1, name, parent },
+              ])
+              return
+            }
+
+            const { signal } = session
+            try {
+              const created = await createCategory(name, parent, { token: token ?? undefined, signal })
+              if (signal.aborted) return
+              setCategories((current) => [...current, created])
+            } catch (cause) {
+              if (signal.aborted) return
+              if (cause instanceof UnauthorizedError) return handleUnauthorized()
+              throw cause
+            }
+          }}
+          onDeleteCategory={async (categoryId: number) => {
+            if (isPreview) {
+              setCategories((current) => current.filter((cat) => cat.id !== categoryId))
+              setItems((current) => current.map((item) => (item.category_id === categoryId ? { ...item, category_id: null } : item)))
+              return
+            }
+
+            const { signal } = session
+            try {
+              await deleteCategory(categoryId, { token: token ?? undefined, signal })
+              if (signal.aborted) return
+              setCategories((current) => current.filter((cat) => cat.id !== categoryId))
+              setItems((current) => current.map((item) => (item.category_id === categoryId ? { ...item, category_id: null } : item)))
+            } catch (cause) {
+              if (signal.aborted) return
+              if (cause instanceof UnauthorizedError) return handleUnauthorized()
+              throw cause
+            }
+          }}
           onAddFood={async (newItem: NewFoodItem) => {
             if (isPreview) {
               setItems((currentItems) => [

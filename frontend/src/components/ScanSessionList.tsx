@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { type StorageLocation } from './LocationPicker'
+import type { CustomCategory } from '@/types/foodItem'
 
 export interface ScannedRow {
   id: string
@@ -7,12 +8,14 @@ export interface ScannedRow {
   name: string
   food_type: string | null
   category: StorageLocation
+  category_id?: number | null
   loading?: boolean
   error?: string | null
 }
 
 export interface ScanSessionListProps {
   rows: ScannedRow[]
+  categories?: CustomCategory[]
   onRemove: (id: string) => void
   onNameChange: (id: string, name: string) => void
   onAddBlank: () => void
@@ -21,11 +24,12 @@ export interface ScanSessionListProps {
 
 interface ScanRowItemProps {
   row: ScannedRow
+  categories: CustomCategory[]
   onRemove: (id: string) => void
   onNameChange: (id: string, name: string) => void
 }
 
-function ScanRowItem({ row, onRemove, onNameChange }: ScanRowItemProps) {
+function ScanRowItem({ row, categories, onRemove, onNameChange }: ScanRowItemProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [isInputMode] = useState(() => row.name === '')
 
@@ -78,7 +82,7 @@ function ScanRowItem({ row, onRemove, onNameChange }: ScanRowItemProps) {
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           {row.barcode && <span className="font-mono">{row.barcode}</span>}
           <span className="capitalize rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium">
-            {row.category}
+            {(row.category_id != null ? categories.find((cat) => cat.id === row.category_id)?.name : null) ?? row.category}
           </span>
         </div>
       </div>
@@ -97,6 +101,7 @@ function ScanRowItem({ row, onRemove, onNameChange }: ScanRowItemProps) {
 
 export function ScanSessionList({
   rows,
+  categories = [],
   onRemove,
   onNameChange,
   onAddBlank,
@@ -130,6 +135,7 @@ export function ScanSessionList({
             <ScanRowItem
               key={row.id}
               row={row}
+              categories={categories}
               onRemove={onRemove}
               onNameChange={onNameChange}
             />

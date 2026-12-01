@@ -1,11 +1,13 @@
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/Button'
+import { formatCategoryLabel, parseLocationOptionValue } from '@/lib/locationOptions'
 import type { BulkChanges } from '@/lib/reviewRows'
-import { FOOD_TYPES, type FoodCategory, type FoodType } from '@/types/foodItem'
+import { FOOD_TYPES, type CustomCategory, type FoodCategory, type FoodType } from '@/types/foodItem'
 
 export interface BulkActionBarProps {
   selectedCount: number
+  categories?: CustomCategory[]
   onApply: (changes: BulkChanges) => void
   onClear: () => void
 }
@@ -14,9 +16,9 @@ const LOCATIONS: FoodCategory[] = ['fridge', 'freezer']
 const fieldClass =
   'h-8 rounded-md border border-input bg-background px-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
 
-export function BulkActionBar({ selectedCount, onApply, onClear }: BulkActionBarProps) {
+export function BulkActionBar({ selectedCount, categories = [], onApply, onClear }: BulkActionBarProps) {
   // '' means nothing chosen yet, which keeps that field's Apply disabled.
-  const [location, setLocation] = useState<FoodCategory | ''>('')
+  const [location, setLocation] = useState('')
   // 'none' is the "None" choice (no food type); it must differ from '' (nothing chosen).
   const [foodType, setFoodType] = useState<FoodType | 'none' | ''>('')
   const [openedDate, setOpenedDate] = useState('')
@@ -33,16 +35,22 @@ export function BulkActionBar({ selectedCount, onApply, onClear }: BulkActionBar
           aria-label="Set location"
           className={fieldClass}
           value={location}
-          onChange={(event) => setLocation(event.target.value as FoodCategory | '')}
+          onChange={(event) => setLocation(event.target.value)}
         >
           <option value="">Choose…</option>
           {LOCATIONS.map((value) => <option key={value} value={value}>{value}</option>)}
+          {categories.map((cat) => (
+            <option key={cat.id} value={`custom:${cat.id}`}>{formatCategoryLabel(cat)}</option>
+          ))}
         </select>
         <Button
           variant="outline"
           size="sm"
           disabled={location === ''}
-          onClick={() => { if (location !== '') onApply({ category: location }) }}
+          onClick={() => {
+            if (location === '') return
+            onApply(parseLocationOptionValue(location, categories))
+          }}
         >
           Apply location
         </Button>

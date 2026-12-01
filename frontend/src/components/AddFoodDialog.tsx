@@ -1,16 +1,19 @@
 import { useState, type FormEvent } from 'react'
 
 import { Button } from '@/components/ui/Button'
-import type { FoodCategory, FoodType, NewFoodItem } from '@/types/foodItem'
+import { formatCategoryLabel, parseLocationOptionValue, toLocationOptionValue } from '@/lib/locationOptions'
+import type { CustomCategory, FoodCategory, FoodType, NewFoodItem } from '@/types/foodItem'
 
 interface AddFoodDialogProps {
+  categories?: CustomCategory[]
   onClose: () => void
   onSubmit: (item: NewFoodItem) => Promise<void>
 }
 
-export function AddFoodDialog({ onClose, onSubmit }: AddFoodDialogProps) {
+export function AddFoodDialog({ categories = [], onClose, onSubmit }: AddFoodDialogProps) {
   const [name, setName] = useState('')
   const [category, setCategory] = useState<FoodCategory>('fridge')
+  const [categoryId, setCategoryId] = useState<number | null>(null)
   const [foodType, setFoodType] = useState<FoodType | ''>('')
   const [printedExpirationDate, setPrintedExpirationDate] = useState('')
   const [openedDate, setOpenedDate] = useState('')
@@ -28,6 +31,7 @@ export function AddFoodDialog({ onClose, onSubmit }: AddFoodDialogProps) {
       await onSubmit({
         name: trimmedName,
         category,
+        ...(categoryId !== null ? { category_id: categoryId } : {}),
         food_type: foodType || null,
         barcode: null,
         printed_expiration_date: printedExpirationDate || null,
@@ -65,9 +69,23 @@ export function AddFoodDialog({ onClose, onSubmit }: AddFoodDialogProps) {
           </div>
           <div className="space-y-2">
             <label htmlFor="food-category" className="text-sm font-medium">Storage location</label>
-            <select id="food-category" value={category} onChange={(event) => setCategory(event.target.value as FoodCategory)} className="h-10 w-full rounded-lg border bg-background px-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+            <select
+              id="food-category"
+              value={toLocationOptionValue(category, categoryId)}
+              onChange={(event) => {
+                const parsed = parseLocationOptionValue(event.target.value, categories)
+                setCategory(parsed.category)
+                setCategoryId(parsed.category_id)
+              }}
+              className="h-10 w-full rounded-lg border bg-background px-3 text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
               <option value="fridge">Fridge</option>
               <option value="freezer">Freezer</option>
+              {categories.map((cat) => (
+                <option key={cat.id} value={toLocationOptionValue(cat.parent, cat.id)}>
+                  {formatCategoryLabel(cat)}
+                </option>
+              ))}
             </select>
           </div>
           <div className="space-y-2">

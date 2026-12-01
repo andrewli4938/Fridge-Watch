@@ -308,3 +308,40 @@ describe('category validation (US-15-T-1)', () => {
     await expect(markItemOpened(1)).rejects.toThrow('The inventory service returned an unexpected response.')
   })
 })
+
+describe('custom categories API (US-15-T-2)', () => {
+  const originalFetch = globalThis.fetch
+
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', 'http://api.test')
+  })
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch
+    vi.unstubAllEnvs()
+  })
+
+  it('US-15-T-2 AC7 fetchCategories, createCategory, and deleteCategory send Bearer token and handle 401', async () => {
+    const api = await import('./api')
+    const cat = { id: 4, name: 'Crisper', parent: 'fridge' }
+
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(mockResponse(200, [cat]))
+      .mockResolvedValueOnce(mockResponse(201, cat))
+      .mockResolvedValueOnce({ ok: true, status: 204, json: async () => null } as unknown as Response)
+    globalThis.fetch = fetchMock
+
+    await expect(api.fetchCategories({ token: 'tok' })).resolves.toEqual([cat])
+    await expect(api.createCategory('Crisper', 'fridge', { token: 'tok' })).resolves.toEqual(cat)
+    await expect(api.deleteCategory(4, { token: 'tok' })).resolves.toBeUndefined()
+
+    expect(fetchMock.mock.calls[0][1]?.headers).toEqual({ Authorization: 'Bearer tok' })
+    expect(fetchMock.mock.calls[1][1]?.headers).toEqual({ 'Content-Type': 'application/json', Authorization: 'Bearer tok' })
+    expect(fetchMock.mock.calls[2][1]?.headers).toEqual({ Authorization: 'Bearer tok' })
+
+    globalThis.fetch = vi.fn().mockResolvedValue(mockResponse(401, { detail: 'Not authenticated' }))
+    await expect(api.fetchCategories({ token: 'bad' })).rejects.toBeInstanceOf(UnauthorizedError)
+    await expect(api.createCategory('Crisper', 'fridge', { token: 'bad' })).rejects.toBeInstanceOf(UnauthorizedError)
+    await expect(api.deleteCategory(4, { token: 'bad' })).rejects.toBeInstanceOf(UnauthorizedError)
+  })
+})
