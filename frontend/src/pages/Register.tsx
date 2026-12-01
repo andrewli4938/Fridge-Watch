@@ -43,9 +43,10 @@ export function Register({ onSubmit, onBackToLogin, onBack }: RegisterProps) {
         </Button>
 
         <div className="mb-8">
-          {/* Decorative: the "FridgeWatch" text below names the app. Same file as the welcome page's logo. */}
-          <img src="/logo.svg" alt="" className="mb-4 h-12 w-auto" />
-          <p className="mb-2 text-sm font-medium text-muted-foreground">FridgeWatch</p>
+          <div className="mb-4 flex items-center gap-2">
+            <img src="/logo.svg" alt="" className="h-10 w-auto rounded-md" />
+            <p className="text-sm font-medium text-muted-foreground">FridgeWatch</p>
+          </div>
           <h1 id="register-heading" className="text-3xl font-semibold tracking-tight">Create your account</h1>
           <p className="mt-2 text-sm text-muted-foreground">Use your email and a password of at least 8 characters.</p>
         </div>

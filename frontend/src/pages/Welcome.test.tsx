@@ -34,6 +34,22 @@ it('US-16-T-1 AC1 shows the welcome message, logo, and all three actions', () =>
   expect(screen.getByRole('button', { name: 'Skip intro' })).toBeEnabled()
 })
 
+it('US-16-T-1 AC1 shows the About us section and team when expanded', () => {
+  reducedMotion(false)
+  render(<Welcome onSignIn={vi.fn()} onCreateAccount={vi.fn()} />)
+
+  const aboutUs = screen.getByText('About us')
+  expect(screen.queryByText(/student team project/i)).not.toBeVisible()
+
+  fireEvent.click(aboutUs)
+
+  expect(screen.getByText(/student team project/i)).toBeVisible()
+  expect(screen.getByRole('list', { name: 'FridgeWatch team' })).toBeVisible()
+  expect(screen.getByRole('img', { name: 'Donovan portrait' })).toHaveAttribute('src', '/don.JPEG')
+  expect(screen.getByRole('img', { name: 'Photo coming soon for Andrew' })).toBeVisible()
+  expect(screen.getByRole('img', { name: 'Photo coming soon for Jenn' })).toBeVisible()
+})
+
 it('US-16-T-1 AC2 sends each account action to its existing screen', () => {
   reducedMotion(false)
   const onSignIn = vi.fn()
