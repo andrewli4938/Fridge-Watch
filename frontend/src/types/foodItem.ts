@@ -13,6 +13,7 @@ export interface FoodItem {
   printed_expiration_date: string | null
   opened_date: string | null
   shelf_life_days: number | null
+  expiration_override_date?: string | null
   effective_expiration_date: string | null
   status: FoodStatus
   category: FoodCategory
@@ -21,7 +22,18 @@ export interface FoodItem {
   barcode?: string | null
 }
 
-export type NewFoodItem = Omit<FoodItem, 'id' | 'effective_expiration_date' | 'status'>
+export type NewFoodItem = Omit<FoodItem, 'id' | 'expiration_override_date' | 'effective_expiration_date' | 'status'>
+
+export interface UpdateFoodItem {
+  name?: string
+  food_type?: FoodType | null
+  category?: FoodCategory
+  category_id?: number | null
+  printed_expiration_date?: string | null
+  opened_date?: string | null
+  shelf_life_days?: number | null
+  expiration_override_date?: string | null
+}
 
 // The allowed food types, copied from docs/api-contract.md.
 export const FOOD_TYPES = ['dairy', 'eggs', 'meat', 'seafood', 'produce', 'leftovers', 'bread', 'drinks', 'other'] as const

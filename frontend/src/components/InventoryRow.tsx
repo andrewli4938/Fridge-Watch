@@ -20,6 +20,7 @@ export function InventoryRow({ item, renderItemAction }: InventoryRowProps) {
     { label: 'Printed expiration date', value: formatDate(item.printed_expiration_date) },
     { label: 'Opened date', value: formatDate(item.opened_date) },
     { label: 'Shelf life', value: item.shelf_life_days == null ? 'Not set' : `${item.shelf_life_days} ${item.shelf_life_days === 1 ? 'day' : 'days'}` },
+    { label: 'Manual expiration date', value: item.expiration_override_date ? formatDate(item.expiration_override_date) : 'Not set' },
     { label: 'Effective expiration date', value: item.effective_expiration_date ? formatDate(item.effective_expiration_date) : 'No date' },
   ]
 

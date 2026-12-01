@@ -29,6 +29,19 @@ class MockFoodItem:
 
 
 class TestExpirationCalculation(unittest.TestCase):
+    def test_US_4_T_1_AC3_manual_override_has_highest_priority(self):
+        item = MockFoodItem(
+            category="freezer",
+            food_type="meat",
+            printed_expiration_date=date(2026, 12, 1),
+            opened_date=date(2026, 11, 1),
+            shelf_life_days=2,
+            created_at=date(2026, 10, 1),
+        )
+        item.expiration_override_date = date(2027, 1, 5)
+
+        self.assertEqual(calculate_effective_expiration_date(item), date(2027, 1, 5))
+
     def test_US_8_T_1_AC1_freezer_item_uses_food_type_default(self):
         """AC1: Freezer item uses food_type freezer default from added date, ignoring printed/opened dates."""
         item = MockFoodItem(

@@ -1,4 +1,4 @@
-import type { CustomCategory, FoodCategory, FoodItem, NewBatchItem, NewFoodItem } from '@/types/foodItem'
+import type { CustomCategory, FoodCategory, FoodItem, NewBatchItem, NewFoodItem, UpdateFoodItem } from '@/types/foodItem'
 
 // Thrown on any 401 from an authenticated call, so the app can return to login.
 export class UnauthorizedError extends Error {}
@@ -175,6 +175,39 @@ export async function markItemOpened(itemId: number, { token, signal }: CreateIt
   if (!isFoodItem(updated) || updated.id !== itemId) {
     throw new Error('The inventory service returned an unexpected response.')
   }
+  return updated
+}
+
+const UPDATE_FAILED_MESSAGE = 'Could not save changes. Please try again.'
+
+export async function updateItem(
+  itemId: number,
+  changes: UpdateFoodItem,
+  { token, signal }: CreateItemOptions = {},
+): Promise<FoodItem> {
+  const baseUrl = import.meta.env.VITE_API_URL?.replace(/\/+$/, '')
+  if (!baseUrl) throw new Error(UPDATE_FAILED_MESSAGE)
+
+  let response: Response
+  try {
+    response = await fetch(`${baseUrl}/items/${itemId}`, {
+      signal,
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(changes),
+    })
+  } catch {
+    throw new Error(UPDATE_FAILED_MESSAGE)
+  }
+
+  if (response.status === 401) throw new UnauthorizedError('Please sign in again to edit food.')
+  if (!response.ok) throw new Error(UPDATE_FAILED_MESSAGE)
+
+  const updated: unknown = await response.json().catch(() => null)
+  if (!isFoodItem(updated) || updated.id !== itemId) throw new Error(UPDATE_FAILED_MESSAGE)
   return updated
 }
 
