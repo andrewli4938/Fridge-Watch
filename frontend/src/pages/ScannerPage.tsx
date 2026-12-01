@@ -135,6 +135,13 @@ export function ScannerPage({ categories = [], onScan, onReview, token, signal, 
     [currentLocation, currentCategoryId, onScan, shouldAccept, markDecoded, triggerFlash, token, signal, onUnauthorized]
   )
 
+  const handleBarcodeRef = useRef(handleBarcode)
+  const handleStreamReady = useCallback(() => setIsCameraActive(true), [])
+
+  useEffect(() => {
+    handleBarcodeRef.current = handleBarcode
+  }, [handleBarcode])
+
   useEffect(() => {
     if (!isCameraActive) return
 
@@ -166,7 +173,7 @@ export function ScannerPage({ categories = [], onScan, onReview, token, signal, 
           qrConfig,
           (decodedText) => {
             if (isMounted) {
-              handleBarcode(decodedText)
+              handleBarcodeRef.current(decodedText)
             }
           },
           () => {
@@ -191,7 +198,7 @@ export function ScannerPage({ categories = [], onScan, onReview, token, signal, 
           })
       }
     }
-  }, [isCameraActive, handleBarcode])
+  }, [isCameraActive])
 
   const handleAddBlank = useCallback(() => {
     const rowId = `blank-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
@@ -273,7 +280,7 @@ export function ScannerPage({ categories = [], onScan, onReview, token, signal, 
         <div data-testid="camera-feed">
           <CameraPermission
             onScan={(code) => handleBarcode(code, { skipDebounce: true })}
-            onStreamReady={() => setIsCameraActive(true)}
+            onStreamReady={handleStreamReady}
           >
             <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-black shadow-inner flex items-center justify-center text-muted-foreground">
               <div id="barcode-scanner-viewport" className="h-full w-full" />
