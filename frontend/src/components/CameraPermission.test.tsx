@@ -144,4 +144,32 @@ describe('CameraPermission', () => {
 
     expect(mockTrack.stop).toHaveBeenCalled()
   })
+
+  it('does not stop or re-request the camera stream when re-rendered with a new onStreamReady callback (#141)', async () => {
+    vi.mocked(navigator.mediaDevices.getUserMedia).mockResolvedValue(mockStream)
+
+    const { rerender, unmount } = render(
+      <CameraPermission onStreamReady={() => {}}>
+        {() => <div>Live</div>}
+      </CameraPermission>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByText('Live')).toBeInTheDocument()
+    })
+    expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledTimes(1)
+    expect(mockTrack.stop).not.toHaveBeenCalled()
+
+    rerender(
+      <CameraPermission onStreamReady={() => {}}>
+        {() => <div>Live</div>}
+      </CameraPermission>
+    )
+
+    expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledTimes(1)
+    expect(mockTrack.stop).not.toHaveBeenCalled()
+
+    unmount()
+    expect(mockTrack.stop).toHaveBeenCalledTimes(1)
+  })
 })

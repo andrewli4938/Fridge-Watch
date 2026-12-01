@@ -213,6 +213,43 @@ describe('ScannerPage (US-9-T-3)', () => {
     expect(handleScan).not.toHaveBeenCalled()
     expect(screen.getByRole('alert')).toHaveTextContent(/please enter a numeric barcode/i)
   })
+
+  it('keeps the camera running across scans and location changes instead of stopping and re-requesting (#141)', async () => {
+    vi.mocked(productApi.getProduct).mockResolvedValue({
+      barcode: '012345678905',
+      name: 'Organic Milk',
+      food_type: 'dairy',
+    })
+    await renderScannerPage()
+
+    expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledTimes(1)
+    expect(mockTrack.stop).not.toHaveBeenCalled()
+    expect(mockStart).toHaveBeenCalledTimes(1)
+    expect(mockStop).not.toHaveBeenCalled()
+
+    await act(async () => {
+      capturedScanSuccessCallback!('012345678905')
+      vi.advanceTimersByTime(160)
+      await Promise.resolve()
+    })
+
+    const picker = screen.getByRole('combobox', { name: /location|adding to/i })
+    fireEvent.change(picker, { target: { value: 'freezer' } })
+
+    await act(async () => {
+      capturedScanSuccessCallback!('987654321098')
+      vi.advanceTimersByTime(160)
+      await Promise.resolve()
+    })
+
+    expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledTimes(1)
+    expect(mockTrack.stop).not.toHaveBeenCalled()
+    expect(mockStart).toHaveBeenCalledTimes(1)
+    expect(mockStop).not.toHaveBeenCalled()
+    const items = screen.getAllByRole('listitem')
+    expect(items[0]).toHaveTextContent(/fridge/i)
+    expect(items[1]).toHaveTextContent(/freezer/i)
+  })
 })
 
 describe('ScannerPage (US-9-T-4)', () => {

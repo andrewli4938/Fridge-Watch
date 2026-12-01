@@ -25,9 +25,16 @@ export function CameraPermission({
   })
   const [stream, setStream] = useState<MediaStream | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
+  const onStreamReadyRef = useRef(onStreamReady)
+
+  useEffect(() => {
+    onStreamReadyRef.current = onStreamReady
+  }, [onStreamReady])
 
   useEffect(() => {
     let isCancelled = false
+    let endedTrack: MediaStreamTrack | null = null
+    let endedHandler: (() => void) | null = null
 
     if (!navigator.mediaDevices?.getUserMedia) {
       return
@@ -44,7 +51,7 @@ export function CameraPermission({
         streamRef.current = mediaStream
         setStream(mediaStream)
         setPermissionState('granted')
-        onStreamReady?.(mediaStream)
+        onStreamReadyRef.current?.(mediaStream)
 
         // Mid-session permission revocation listener
         const videoTrack = mediaStream.getVideoTracks()[0]
@@ -56,6 +63,8 @@ export function CameraPermission({
             setPermissionState('denied')
           }
           videoTrack.addEventListener('ended', handleEnded)
+          endedTrack = videoTrack
+          endedHandler = handleEnded
         }
       })
       .catch((err: unknown) => {
@@ -75,12 +84,15 @@ export function CameraPermission({
 
     return () => {
       isCancelled = true
+      if (endedTrack && endedHandler) {
+        endedTrack.removeEventListener('ended', endedHandler)
+      }
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((track) => track.stop())
         streamRef.current = null
       }
     }
-  }, [onStreamReady])
+  }, [])
 
   if (permissionState === 'denied') {
     return (
