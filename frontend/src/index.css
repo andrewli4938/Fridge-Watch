@@ -64,6 +64,7 @@
 }
 
 :root {
+    --vine-side-width: clamp(3rem, 7vw, 4.5rem);
     --background: oklch(0.96 0.018 145);
     --foreground: oklch(0.24 0.03 160);
     --card: oklch(0.985 0.012 145);
@@ -138,10 +139,53 @@
     }
   body {
     @apply bg-background text-foreground;
+    position: relative;
+    isolation: isolate;
     }
   html {
     @apply font-sans;
   }
+}
+
+/* Keep the ivy attached to the page so its side borders move with scrolling. */
+body::before,
+body::after,
+.welcome-page::before,
+.welcome-page::after {
+  position: absolute;
+  z-index: 0;
+  inset-block: 0;
+  width: var(--vine-side-width);
+  content: "";
+  background: url("/vine-side.svg") center top / 100% auto repeat-y;
+  opacity: 0.78;
+  pointer-events: none;
+}
+
+body::before,
+.welcome-page::before {
+  left: 0;
+}
+
+body::after,
+.welcome-page::after {
+  right: 0;
+  transform: scaleX(-1);
+}
+
+.welcome-page::before,
+.welcome-page::after { z-index: 3; }
+.welcome-content { position: relative; z-index: 4; }
+.welcome-skip { z-index: 5; }
+
+#root > * { position: relative; z-index: 1; }
+
+@media (max-width: 480px) {
+  :root { --vine-side-width: 3rem; }
+  body::before,
+  body::after,
+  .welcome-page::before,
+  .welcome-page::after { opacity: 0.62; }
 }
 
 /* Welcome only: one two-second clock keeps the hinge, light and camera in sync. */
@@ -159,7 +203,6 @@
 
 .welcome-skip {
   position: absolute;
-  z-index: 3;
   top: max(1rem, env(safe-area-inset-top));
   right: max(1rem, env(safe-area-inset-right));
   min-height: 44px;
@@ -339,11 +382,23 @@
   text-align: center;
 }
 
-.welcome-logo { display: block; width: 10rem; height: auto; margin: 0 auto 1.75rem; }
-.welcome-brand { margin-bottom: 0.75rem; color: var(--muted-foreground); font-size: 0.8rem; font-weight: 600; letter-spacing: 0.15em; text-transform: uppercase; }
+.welcome-brand-lockup { display: flex; align-items: center; justify-content: center; gap: 0.75rem; margin-bottom: 1.5rem; }
+.welcome-logo { display: block; width: 4.5rem; height: auto; border-radius: 0.75rem; }
+.welcome-brand { margin: 0; color: var(--muted-foreground); font-size: 0.8rem; font-weight: 600; letter-spacing: 0.15em; text-transform: uppercase; }
 .welcome-content h1 { font-size: clamp(2rem, 8.5vw, 3rem); font-weight: 650; letter-spacing: -0.045em; line-height: 1.08; text-wrap: balance; }
 .welcome-description { margin: 1.25rem auto 0; color: var(--muted-foreground); font-size: 1rem; line-height: 1.65; text-wrap: balance; }
 .welcome-actions { display: grid; gap: 0.75rem; margin-top: 2rem; }
+.welcome-about { margin-top: 1.5rem; color: var(--muted-foreground); font-size: 0.875rem; line-height: 1.6; text-align: left; }
+.welcome-about summary { width: fit-content; margin-inline: auto; color: var(--foreground); cursor: pointer; font-weight: 600; }
+.welcome-about p { margin-top: 0.75rem; text-align: center; }
+.welcome-team-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.6rem; margin-top: 1rem; list-style: none; padding: 0; }
+.welcome-team-card { grid-column: span 2; display: flex; min-width: 0; height: 9.25rem; flex-direction: column; align-items: center; overflow: hidden; border: 1px solid var(--border); border-radius: 0.85rem; background: var(--card); color: var(--card-foreground); font-size: 0.75rem; font-weight: 600; }
+.welcome-team-card:nth-last-child(2) { grid-column-start: 2; }
+.welcome-team-card:last-child { grid-column-start: 4; }
+.welcome-team-card img,
+.welcome-team-placeholder { display: grid; width: 100%; min-height: 0; flex: 1; place-items: center; object-fit: cover; background: var(--secondary); }
+.welcome-team-placeholder { color: var(--primary); font-family: var(--font-heading); font-size: 2rem; }
+.welcome-team-card > span { display: grid; min-height: 2.25rem; place-items: center; }
 
 /* All layers use one clock; only transforms and opacity change each frame. */
 .welcome-page[data-intro-state="playing"] .welcome-intro { animation: welcome-scene var(--welcome-duration) linear both; }

@@ -9,6 +9,14 @@ interface WelcomeProps {
 
 const INTRO_DURATION_MS = 2000
 
+const teamMembers = [
+  { name: 'Israel', photo: '/is.jpg' },
+  { name: 'Rin', photo: '/rin.jpg' },
+  { name: 'Donovan', photo: '/don.JPEG' },
+  { name: 'Andrew', photo: null },
+  { name: 'Jenn', photo: null },
+]
+
 function prefersReducedMotion() {
   return typeof window !== 'undefined'
     && typeof window.matchMedia === 'function'
@@ -78,8 +86,10 @@ export function Welcome({ onSignIn, onCreateAccount }: WelcomeProps) {
       </div>
 
       <section className="welcome-content" aria-labelledby="welcome-heading" onFocusCapture={finishIntro}>
-        <img className="welcome-logo" src="/logo.svg" alt="FridgeWatch logo" />
-        <p className="welcome-brand">FridgeWatch</p>
+        <div className="welcome-brand-lockup">
+          <img className="welcome-logo" src="/logo.svg" alt="FridgeWatch logo" />
+          <p className="welcome-brand">FridgeWatch</p>
+        </div>
         <h1 id="welcome-heading" ref={headingRef} tabIndex={-1}>Know what’s fresh. Use what you have.</h1>
         <p className="welcome-description">
           Track what’s in your refrigerator and see what needs attention before it expires.
@@ -92,6 +102,31 @@ export function Welcome({ onSignIn, onCreateAccount }: WelcomeProps) {
             Sign in
           </Button>
         </div>
+        <details className="welcome-about">
+          <summary>About us</summary>
+          <p>
+            FridgeWatch is a student team project that helps households keep track of food,
+            spot what needs attention, and reduce food waste.
+          </p>
+          <ul className="welcome-team-grid" aria-label="FridgeWatch team">
+            {teamMembers.map((member) => (
+              <li className="welcome-team-card" key={member.name}>
+                {member.photo ? (
+                  <img src={member.photo} alt={`${member.name} portrait`} loading="lazy" />
+                ) : (
+                  <div
+                    className="welcome-team-placeholder"
+                    role="img"
+                    aria-label={`Photo coming soon for ${member.name}`}
+                  >
+                    <span aria-hidden="true">{member.name.slice(0, 1)}</span>
+                  </div>
+                )}
+                <span>{member.name}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
       </section>
     </main>
   )

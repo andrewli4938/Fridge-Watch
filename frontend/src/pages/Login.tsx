@@ -42,9 +42,10 @@ export function Login({ onSubmit, onCreateAccount, onBack, error = null, notice 
         </Button>
 
         <div className="mb-8">
-          {/* Decorative: the "FridgeWatch" text below names the app. Same file as the welcome page's logo. */}
-          <img src="/logo.svg" alt="" className="mb-4 h-12 w-auto" />
-          <p className="mb-2 text-sm font-medium text-muted-foreground">FridgeWatch</p>
+          <div className="mb-4 flex items-center gap-2">
+            <img src="/logo.svg" alt="" className="h-10 w-auto rounded-md" />
+            <p className="text-sm font-medium text-muted-foreground">FridgeWatch</p>
+          </div>
           <h1 id="login-heading" className="text-3xl font-semibold tracking-tight">Welcome back</h1>
           <p className="mt-2 text-sm text-muted-foreground">Sign in to see what’s in your refrigerator.</p>
         </div>
