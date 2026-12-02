@@ -15,6 +15,7 @@ from backend.auth import (
     NOT_AUTHENTICATED_MESSAGE,
     create_access_token,
     get_current_user_id,
+    google_owns_email,
     hash_password,
     normalize_email,
     validate_registration,
@@ -295,6 +296,12 @@ def google_sign_in(payload: GoogleSignInRequest, db: Session = Depends(get_db)) 
             # Another first sign-in for this email won the race; use the account it created.
             db.rollback()
             user = _find_user_by_email(db, email)
+            if user is None:
+                # Still no account (e.g. an old SQLite database where password_hash is NOT NULL).
+                raise HTTPException(status_code=401, detail=GOOGLE_SIGN_IN_FAILED_MESSAGE)
+    elif user.password_hash is not None and not google_owns_email(claims):
+        # A password account is reached only when Google is authoritative for its email.
+        raise HTTPException(status_code=401, detail=GOOGLE_SIGN_IN_FAILED_MESSAGE)
     elif user.name is None:
         # An existing account keeps its own name; Google only fills in a missing one.
         # Its password_hash is never touched, so password sign-in keeps working.

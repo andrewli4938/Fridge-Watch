@@ -130,7 +130,11 @@ def verify_google_credential(credential: str) -> dict | None:
     if not client_id or not credential:
         return None
     try:
-        claims = id_token.verify_oauth2_token(credential, google_requests.Request(), client_id)
+        # A few seconds of leeway, so a server clock slightly behind Google's does not refuse
+        # a token issued a moment ago as "used too early".
+        claims = id_token.verify_oauth2_token(
+            credential, google_requests.Request(), client_id, clock_skew_in_seconds=10
+        )
     except ValueError:
         # Bad signature, expired, wrong audience, or not a token at all.
         return None
@@ -143,3 +147,13 @@ def verify_google_credential(credential: str) -> dict | None:
     if not isinstance(email, str) or not email:
         return None
     return claims
+
+
+def google_owns_email(claims: dict) -> bool:
+    """True when Google hosts the email, so a verified token proves who owns the mailbox.
+
+    Google is authoritative only for Gmail addresses and Google Workspace domains (an `hd`
+    claim). For any other address, `email_verified` means it was verified once, possibly long
+    ago, so it is not enough to sign into an account someone made with a password.
+    """
+    return claims["email"].lower().endswith("@gmail.com") or bool(claims.get("hd"))

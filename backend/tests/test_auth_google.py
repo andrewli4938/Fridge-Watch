@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 import backend.auth
+import backend.main
 from backend.auth import read_access_token
 from backend.database import Base, get_db
 from backend.main import app
@@ -47,8 +48,8 @@ def fake_google(monkeypatch: pytest.MonkeyPatch, result: dict[str, Any] | Except
     """Stand in for Google's check, so no test calls the network. Returns the calls it received."""
     calls: list[tuple] = []
 
-    def verify(credential: str, request: object, audience: str) -> dict[str, Any]:
-        calls.append((credential, audience))
+    def verify(credential: str, request: object, audience: str, **options: Any) -> dict[str, Any]:
+        calls.append((credential, audience, options))
         if isinstance(result, Exception):
             raise result
         return result
@@ -100,7 +101,7 @@ def test_US_1_T_15_AC1_checks_the_token_against_the_client_id(
 
     client.post("/auth/google", json={"credential": "google-token"})
 
-    assert calls == [("google-token", "test-client-id")]
+    assert calls == [("google-token", "test-client-id", {"clock_skew_in_seconds": 10})]
 
 
 @pytest.mark.parametrize(
@@ -189,3 +190,46 @@ def test_US_1_T_15_AC4_google_fills_in_a_missing_name(
 
     [user] = users()
     assert user.name == "Sam"
+
+
+def test_US_1_T_15_AC4_google_reaches_a_password_account_on_a_workspace_domain(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    registered = client.post(
+        "/auth/register", json={"email": "sam@company.com", "password": "password123"}
+    ).json()
+    fake_google(monkeypatch, {"email": "sam@company.com", "email_verified": True, "hd": "company.com"})
+
+    assert google_user_id(client) == registered["id"]
+
+
+def test_US_1_T_15_AC4_google_refuses_a_password_account_google_does_not_own(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Not Gmail and no hd: Google verified the address once but does not host it, so the
+    # Google account may no longer belong to the owner of the mailbox.
+    client.post("/auth/register", json={"email": "sam@company.com", "password": "password123"})
+    [before] = users()
+    fake_google(monkeypatch, {"email": "sam@company.com", "email_verified": True, "name": "Sam"})
+
+    response = client.post("/auth/google", json={"credential": "google-token"})
+
+    assert response.status_code == 401
+    assert response.json() == REFUSED
+    [after] = users()
+    assert (after.name, after.password_hash) == (before.name, before.password_hash)
+
+
+def test_US_1_T_15_AC2_refuses_when_the_account_cannot_be_created(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The insert fails and the account is still not found afterwards (e.g. an old SQLite
+    # database whose password_hash is still NOT NULL): refuse instead of crashing.
+    client.post("/auth/register", json={"email": "sam@gmail.com", "password": "password123"})
+    monkeypatch.setattr(backend.main, "_find_user_by_email", lambda db, email: None)
+    fake_google(monkeypatch, SAM)
+
+    response = client.post("/auth/google", json={"credential": "google-token"})
+
+    assert response.status_code == 401
+    assert response.json() == REFUSED
