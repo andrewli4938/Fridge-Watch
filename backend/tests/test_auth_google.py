@@ -3,6 +3,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from google.auth.exceptions import GoogleAuthError
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -108,10 +109,11 @@ def test_US_1_T_15_AC1_checks_the_token_against_the_client_id(
         ({}, SAM),
         ({"credential": ""}, SAM),
         ({"credential": "forged"}, ValueError("Token used too late")),
+        ({"credential": "forged"}, GoogleAuthError("Wrong issuer.")),
         ({"credential": "google-token"}, {**SAM, "email_verified": False}),
         ({"credential": "google-token"}, {"email_verified": True, "name": "Sam"}),
     ],
-    ids=["missing", "empty", "refused-by-google", "unverified-email", "no-email"],
+    ids=["missing", "empty", "refused-by-google", "wrong-issuer", "unverified-email", "no-email"],
 )
 def test_US_1_T_15_AC2_refuses_bad_google_sign_ins(
     client: TestClient,

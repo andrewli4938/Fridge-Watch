@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from google.auth.exceptions import GoogleAuthError
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token
 from pwdlib import PasswordHash
@@ -131,7 +132,10 @@ def verify_google_credential(credential: str) -> dict | None:
     try:
         claims = id_token.verify_oauth2_token(credential, google_requests.Request(), client_id)
     except ValueError:
-        # Bad signature, expired, wrong audience or issuer, or not a token at all.
+        # Bad signature, expired, wrong audience, or not a token at all.
+        return None
+    except GoogleAuthError:
+        # Wrong issuer, or Google's keys could not be fetched. Not a ValueError, so caught apart.
         return None
     if claims.get("email_verified") is not True:
         return None
