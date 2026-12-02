@@ -1,197 +1,320 @@
 # FridgeWatch
 
-FridgeWatch tracks food in a user's fridge and flags what is expiring.
+FridgeWatch tracks the food in your fridge and freezer and warns you before it expires, so less
+of it gets thrown away. Add food by hand or by scanning barcodes, and FridgeWatch works out an
+expiration date for each item and sorts your fridge into fresh, expiring soon and expired.
 
-## Database Setup
+**Live app:** [fridgewatch.vercel.app](https://fridgewatch.vercel.app) (works on phones too; on
+iPhone Safari you can add it to your Home Screen).
 
-Follow these steps to set up PostgreSQL, create a dedicated database user, and grant all necessary permissions.
+> The free backend sleeps after 15 minutes without use, so the first request after a break can
+> take about 50 seconds.
 
-### 1. Open the PostgreSQL shell
+Built by team **Rush Hour** for **CSE 115A: Introduction to Software Engineering**
+(UC Santa Cruz), Fall 2026.
 
-Connect to PostgreSQL using the interactive terminal (`psql`):
+## Course deliverables (for graders)
+
+| What | Where |
+|---|---|
+| Final submission documents | [docs/](docs/) |
+| Release plan and sprint plans | [docs/planning/](docs/planning/) |
+| Graded task files | [docs/tasks/](docs/tasks/), one folder per sprint (`sprint-2/` to `sprint-4/`) |
+| Each task's git history | Branch `task/<task ID>`. Tag `<task ID>-base` marks the task file committed alone, before any code; tag `<task ID>-done` marks the merge. |
+| Tests for each acceptance criterion | Named after the task ID: `test_US_N_T_M_*` in `backend/tests/`, `US-N-T-M …` in frontend `*.test.tsx` files |
+| Feature specs (GitHub Spec Kit) | [specs/](specs/), one folder per feature |
+| Team rules and process | [constitution](.specify/memory/constitution.md), [CONTRIBUTING.md](CONTRIBUTING.md), [docs/workflow.md](docs/workflow.md) |
+| Scrum board | This repository's GitHub Issues: user stories, tasks and bugs, each closed by a linked pull request |
+
+To see a task's history, list its tags and compare them, for example:
 
 ```bash
-# On Linux (as postgres system user):
-sudo -u postgres psql
-
-# On macOS (Homebrew) or Windows:
-psql postgres
+git tag -l 'US-*'
+git log --oneline US-1-T-9-base^..US-1-T-9-done
 ```
 
-### 2. Create the user and database
+## Contents
 
-In the `psql` prompt, run the following SQL commands (replace `fridge` and `fridgewatch` if you prefer custom credentials):
+- [Features](#features)
+- [How expiration dates are worked out](#how-expiration-dates-are-worked-out)
+- [Tech stack](#tech-stack)
+- [Architecture](#architecture)
+- [Running it locally](#running-it-locally)
+- [Running the tests](#running-the-tests)
+- [Deployment](#deployment)
+- [API](#api)
+- [Known limitations](#known-limitations)
+- [Team](#team)
+- [Contributing](#contributing)
+- [Repository layout](#repository-layout)
+- [Acknowledgements](#acknowledgements)
+
+## Features
+
+**Accounts**
+- Create an account with an email, a password and an optional name, then sign in and out.
+- Each person sees only their own food. Sign-in lasts until the browser tab or app is closed.
+
+**Adding food**
+- **Enter manually:** name, storage (fridge, freezer or one of your own categories), food type,
+  and optional printed expiration date, opened date and shelf life.
+- **Scan barcode:** scan several products in a row with the phone or laptop camera, or type the
+  barcode in. Products are looked up in Open Food Facts, then USDA FoodData Central.
+- **Review before saving:** scanned items land on a review screen where you can fix names, types,
+  storage and quantities before they are added.
+
+**Your fridge**
+- Items are grouped into Fridge, Freezer and your own custom categories (for example
+  "Crisper drawer" inside the fridge). Deleting a category moves its food back to its parent.
+- Each item shows its expiration date and a status badge: **Fresh**, **Expiring soon**,
+  **Expired** or **No date**.
+- Warnings at the top list what is expired or expiring soon.
+- Edit any item, set your own expiration date to override the calculated one, mark food as
+  opened, and delete one item or several at once.
+
+**Preview mode**
+- With no backend configured (`VITE_API_URL` empty), the frontend runs on sample data, so the
+  interface can be tried without a server. Nothing is saved.
+
+## How expiration dates are worked out
+
+The backend calculates an **effective expiration date** for every item (`backend/expiration.py`),
+using the first rule that applies:
+
+1. A date you set yourself (the override) always wins.
+2. Freezer items: the day they were added plus the freezer shelf life for their food type.
+3. Otherwise, the earlier of the printed expiration date and the opened date plus the
+   after-opening shelf life.
+4. Otherwise, the day they were added plus the fridge shelf life for their food type.
+
+Default shelf lives come from the USDA FoodKeeper guidelines. The status is **Expired** when the
+date has passed, **Expiring soon** from today through the next 2 days, **Fresh** after that, and
+**No date** when there is nothing to go on. Changing an item recalculates its date.
+
+## Tech stack
+
+| Part | Technology |
+|---|---|
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS 4, shadcn/ui (Base UI), html5-qrcode |
+| Backend | Python, FastAPI, SQLAlchemy, Uvicorn |
+| Database | PostgreSQL (Supabase in production) |
+| Auth | Argon2 password hashing (pwdlib), JWT access tokens (PyJWT) |
+| Tests and checks | pytest, Vitest, React Testing Library, Oxlint, TypeScript |
+| Hosting | Vercel (frontend), Render (backend), Supabase (database) |
+
+## Architecture
+
+```text
+Browser / iPhone Safari
+        │
+        ▼
+Vercel ── React app (static files)
+        │  /api/* is forwarded by frontend/vercel.json
+        ▼
+Render ── FastAPI backend ── Open Food Facts / USDA FoodData Central (barcode lookup)
+        │
+        ▼
+Supabase ── PostgreSQL
+```
+
+The browser only talks to `fridgewatch.vercel.app`, and Vercel forwards `/api/*` to the backend,
+which avoids cross-site problems in Safari. The backend creates missing tables and applies
+versioned schema migrations (`backend/migrations/`) every time it starts.
+
+## Running it locally
+
+### Prerequisites
+
+- Python 3.11 or newer
+- Node.js 22.12 or newer, and npm
+- PostgreSQL (or use SQLite for a quick start, see below)
+
+### 1. Database
+
+Create a PostgreSQL user and database. In `psql` (`sudo -u postgres psql` on Linux,
+`psql postgres` on macOS or Windows):
 
 ```sql
--- Create a new user with a password
 CREATE USER fridge WITH PASSWORD 'fridge';
-
--- Create the database owned by that user
 CREATE DATABASE fridgewatch OWNER fridge;
-
--- Grant privileges on the database
 GRANT ALL PRIVILEGES ON DATABASE fridgewatch TO fridge;
-
--- Connect to the newly created database to configure schema permissions (required for PostgreSQL 15+)
 \c fridgewatch
-GRANT ALL ON SCHEMA public TO fridge;
+GRANT ALL ON SCHEMA public TO fridge;  -- needed on PostgreSQL 15+
 ```
 
-Type `\q` and press Enter to exit `psql`.
+**Quick start without PostgreSQL:** SQLAlchemy also runs on SQLite, which needs no server. Set
+`DATABASE_URL=sqlite:///./fridgewatch.db` in the next step. Production uses PostgreSQL, so test
+database changes there.
 
-### 3. Configure the environment variables
-
-Create the `.env` file in `backend/` using `touch`, then copy the example configuration:
+### 2. Backend environment
 
 ```bash
-touch backend/.env
 cp .env.example backend/.env
 ```
 
-Ensure `DATABASE_URL` matches your PostgreSQL credentials (user and password):
+Then edit `backend/.env`:
 
-```text
-DATABASE_URL=postgresql+psycopg2://fridge:fridge@localhost:5432/fridgewatch
-```
+| Variable | Required | What it is |
+|---|---|---|
+| `DATABASE_URL` | Yes | For the database above: `postgresql+psycopg2://fridge:fridge@localhost:5432/fridgewatch` |
+| `SECRET_KEY` | Yes | Signs sign-in tokens. Generate one with `python -c "import secrets; print(secrets.token_hex(32))"` |
+| `USDA_API_KEY` | No | Lets barcode lookup fall back to [USDA FoodData Central](https://fdc.nal.usda.gov/api-key-signup/) |
 
-> **Note:** When the FastAPI backend starts, it creates missing tables, applies the versioned schema update, and seeds a default test user. Existing `food_items` are preserved; new `food_type` and `barcode` columns start as `NULL` for existing rows.
+`.env` files are git-ignored. Never commit real values.
 
----
-
-## Running the Application (Frontend & Backend)
-
-The frontend and backend both run development servers with auto-reloading and live log output. The recommended way to run both at the same time is to open **two terminal tabs/windows** from the repository root.
-
-### Terminal 1: Backend (FastAPI)
+### 3. Start the backend (terminal 1)
 
 From the repository root:
 
 ```bash
-# Create and activate a Python virtual environment (if not already done)
-python3 -m venv venv
-source venv/bin/activate       # On Windows: venv\Scripts\activate
-
-# Install backend dependencies
-pip install -r backend/requirements.txt   # (or `cd backend && pip install -r requirements.txt`)
-
-# Start the FastAPI server with auto-reload
+python3 -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r backend/requirements.txt
 uvicorn backend.main:app --reload
 ```
 
-- **API URL:** `http://localhost:8000`
-- **Interactive API Docs (Swagger UI):** `http://localhost:8000/docs`
+The API runs at `http://localhost:8000`, with interactive docs at `http://localhost:8000/docs`.
 
-### Terminal 2: Frontend (React + Vite)
-
-In a separate terminal window:
+### 4. Start the frontend (terminal 2)
 
 ```bash
 cd frontend
-
-# Set up local frontend environment (points to backend API)
-cp .env.example .env.local
-
-# Install frontend dependencies
 npm ci
-
-# Start the Vite development server
+echo "VITE_API_URL=http://localhost:8000" > .env.local
 npm run dev
 ```
 
-- **App URL:** `http://localhost:5173`
+Open `http://localhost:5173`. Use that address (or `127.0.0.1:5173`) because those are the
+origins the backend accepts. Leave `VITE_API_URL` empty to run in preview mode with sample data.
 
----
+The camera scanner needs `localhost` or HTTPS, plus camera permission in the browser.
 
-## Mark food as opened
+## Running the tests
 
-In the Fridge and Unknown sections, choose **Mark as opened** on an item to send
-that item's ID and today's local calendar date to `PATCH /items/{id}`. The row's
-opened date, expiration date, status, and dashboard warnings update from the
-backend response. Freezer items have no opened action because their expiration
-calculation ignores the opened date. A missing effective date displays **No date**.
+```bash
+# Backend, from the repository root (pytest and httpx are test-only tools)
+pip install pytest httpx
+python -m pytest backend/tests -v
 
-While a request is saving, its button is disabled. Failed requests keep the old
-item data and show an error beside the button so you can retry. In frontend-only
-preview mode (`VITE_API_URL` empty), this action is disabled and sample data stays
-local. Run the connected frontend and backend to exercise the feature.
+# Frontend
+cd frontend
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
 
-The current merged app still uses placeholder login. The new API utility accepts
-an optional bearer token, matching the existing item utilities; connecting the
-real session token remains part of the team's authentication integration. A 401
-response asks the user to sign in again.
+Tests for graded tasks are named after their task ID (for example `test_US_1_T_9_...` or
+`US-1-T-9 ...`), so each acceptance criterion can be traced to its test. See
+[docs/testing.md](docs/testing.md).
 
-## Barcode Product Lookup and Batch Items
+## Deployment
 
-The backend provides two endpoints for barcode scanning:
+Production runs on Vercel (frontend), Render (backend, configured by [render.yaml](render.yaml))
+and Supabase (PostgreSQL). Both hosts deploy from the deployment fork
+`rinnie010/Fridge-Watch-Deployment`, which must be synced from this repository after each merge.
+[docs/deployment.md](docs/deployment.md) has the full setup, environment variables and a
+checklist for verifying a deploy.
 
-- `GET /products/{barcode}` looks up a product in Open Food Facts and caches successful results. It returns `404` when the barcode is not found. `food_type` may be `null`.
-- `POST /items/batch` accepts a list of items like `POST /items`. Each item can include an optional `quantity` (default `1`); the backend saves that many separate food item rows. Quantity is not stored on the rows.
+## API
 
-The request and response fields are defined in the [API contract](docs/api-contract.md). You can try the endpoints at `http://localhost:8000/docs` while the backend is running.
+[docs/api-contract.md](docs/api-contract.md) is the source of truth for every endpoint, JSON
+shape and database table. The frontend and backend were built in parallel against it. Summary:
 
----
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/auth/register` | Create an account |
+| POST | `/auth/login` | Sign in and get an access token |
+| GET | `/me` | The signed-in user's email and name |
+| GET, POST | `/items` | List or add food |
+| POST | `/items/batch` | Add several items at once (from the scanner) |
+| PATCH, DELETE | `/items/{id}` | Edit or delete an item |
+| GET | `/products/{barcode}` | Look up a product by barcode |
+| GET, POST | `/categories` | List or create custom categories |
+| DELETE | `/categories/{id}` | Delete a custom category |
 
-## Frontend Details
+All endpoints except register and login need an `Authorization: Bearer <token>` header.
 
-The React + TypeScript frontend lives in `frontend/`. See [the frontend README](frontend/README.md) for the setup explanation, build/lint checks, and instructions for adding shadcn/ui components.
+## Known limitations
 
----
+- **Shared fridges are not built.** The release plan's household features (creating a fridge,
+  invite links, leaving a fridge) were not finished; each account has its own inventory.
+- **No search box.** Items are grouped by category but cannot be searched by name.
+- **Cold starts:** the free Render backend sleeps after 15 minutes idle, and free Supabase
+  projects pause after 7 days without use (resume them from the Supabase dashboard).
+- **Barcode data:** products missing from Open Food Facts and USDA FoodData Central must be
+  named by hand on the review screen.
 
-## Adding food
+## Team
 
-Choose **Add food**, then **Enter manually** or **Scan barcode**.
-Manual entry defaults to **Unknown** storage and offers an optional food type.
-With the backend connected, saving displays the expiration date and status returned by
-`POST /items`; a missing date displays **No date**.
-The scanner supports camera scanning and manual barcode entry. **Back to inventory**
-closes the scanner and discards its unsaved scan session; reopening starts a fresh session.
-Camera access requires localhost or HTTPS and browser permission. Both **Scan barcode**
-and **Scan food** use the authenticated scanner and its **Review** screen.
-If the server refuses the sign-in token, the app clears the session and unsaved form
-and returns to login. Other save failures preserve the entered values for retry.
+| Name |
+|---|
+| Rin Kaur |
+| Andrew Li |
+| Donovan Thomas |
+| Jennifer Wolfe |
+| Israel Tellez |
 
-## Contributors
-- **Rin Kaur**
-- **Andrew Li**
-- **Donovan Thomas**
-- **Jennifer Wolfe**
-- **Israel Tellez**
-
-**Course:** CSE115A - Intro to Software Engineering
+We worked in four two-week Scrum sprints (October 6 – November 30, 2026). The release plan and
+sprint plans are in [docs/planning/](docs/planning/).
 
 ## Contributing
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before starting work. In short: every change starts
 from an issue on the Scrum board, user stories get a spec in `specs/` first (GitHub Spec Kit),
-and every pull request links its issue with `Closes #<number>`. Coding agents read
-[AGENTS.md](AGENTS.md).
+and every pull request links its issue with `Closes #<number>`. The team's rules are in the
+[constitution](.specify/memory/constitution.md), and coding agents read [AGENTS.md](AGENTS.md).
 
-- **Creating / working on new issues:** [docs/workflow.md](docs/workflow.md) explains user
-  stories, tasks, and how they connect to specs, with a worked example.
+- [docs/workflow.md](docs/workflow.md): user stories, graded tasks, and how they connect to specs
+- [docs/code-style.md](docs/code-style.md): naming, typing and error handling
+- [docs/definition-of-done.md](docs/definition-of-done.md): the checklist before merging
 
 ## Repository layout
 
 ```text
 Fridge-Watch/
+├── README.md
 ├── AGENTS.md                  # Instructions for every coding agent
 ├── CLAUDE.md                  # Imports AGENTS.md for Claude Code
 ├── CONTRIBUTING.md            # Issue → branch → spec → PR workflow
-├── .github/
-│   ├── ISSUE_TEMPLATE/        # User story, task, and bug templates
-│   └── pull_request_template.md
-├── .claude/skills/            # Spec Kit commands, read by Claude Code, Cursor and Copilot (generated)
-├── .specify/                  # GitHub Spec Kit
-│   ├── memory/constitution.md # Team constitution: rules for humans and agents
-│   ├── templates/             # Spec, plan, and tasks templates
-│   └── scripts/               # Scripts the Spec Kit commands run
+├── render.yaml                # Render backend service
+├── .env.example               # Backend environment variables (copy to backend/.env)
+├── .github/                   # Issue templates and pull request template
+├── .claude/skills/            # Spec Kit commands for coding agents (generated)
+├── .specify/                  # GitHub Spec Kit: constitution, templates, scripts
 ├── specs/                     # One folder per feature: spec.md, plan.md, tasks.md
 ├── docs/
 │   ├── api-contract.md        # Endpoints, JSON shapes, DB schema (source of truth)
+│   ├── deployment.md          # Supabase, Render and Vercel setup
 │   ├── code-style.md          # Naming, typing, imports, git conventions
 │   ├── testing.md             # What must be tested and how
 │   ├── definition-of-done.md  # Checklist before merge
-│   ├── workflow.md            # How stories, tasks, and specs fit together
+│   ├── workflow.md            # How stories, tasks and specs fit together
+│   ├── task-template.md       # Shape of a graded task file
+│   ├── tasks/                 # Graded task files, by sprint
 │   └── planning/              # Release plan and sprint plans
 ├── backend/                   # FastAPI app
+│   ├── main.py                # Endpoints
+│   ├── models.py              # Database tables (SQLAlchemy)
+│   ├── auth.py                # Passwords and access tokens
+│   ├── expiration.py          # Expiration date and status rules
+│   ├── product_lookup.py      # Open Food Facts and USDA lookup
+│   ├── migrations/            # Versioned schema updates, run at startup
+│   └── tests/                 # pytest tests
 └── frontend/                  # React + TypeScript app
+    ├── vercel.json            # SPA routing and the /api proxy
+    └── src/
+        ├── App.tsx            # Screens, sign-in state and data loading
+        ├── api.ts             # Calls to the backend
+        ├── pages/             # Welcome, sign-in, inventory, scanner and review screens
+        ├── components/        # Dialogs, rows, badges and other pieces
+        └── components/ui/     # Generated shadcn/ui components
 ```
+
+## Acknowledgements
+
+- [Open Food Facts](https://world.openfoodfacts.org/) and
+  [USDA FoodData Central](https://fdc.nal.usda.gov/) for barcode product data
+- [USDA FoodKeeper](https://www.foodsafety.gov/keep-food-safe/foodkeeper-app) for default
+  shelf lives
+- [shadcn/ui](https://ui.shadcn.com/) for interface components
