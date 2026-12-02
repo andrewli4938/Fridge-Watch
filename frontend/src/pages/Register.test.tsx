@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { Register } from './Register'
 
@@ -119,5 +119,35 @@ describe('Register redesign (US-1-T-14)', () => {
       expect(screen.getByLabelText(label)).toHaveClass('text-base', 'h-12')
     }
     expect(screen.getByLabelText('Email')).toHaveAttribute('autocapitalize', 'none')
+  })
+})
+
+describe('Register without Google (US-1-T-15)', () => {
+  it('US-1-T-15 AC10 renders no Google section without Google props', () => {
+    render(<Register onSubmit={vi.fn()} onBackToLogin={vi.fn()} onBack={vi.fn()} />)
+
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('google-sign-in')).not.toBeInTheDocument()
+  })
+})
+
+describe('Google sign-in in progress (US-1-T-15)', () => {
+  afterEach(() => {
+    delete (window as Window & { google?: unknown }).google
+  })
+
+  it('US-1-T-15 AC9 a Google sign-in in progress disables the form and ignores a second Google choice', async () => {
+    const id = { initialize: vi.fn(), renderButton: vi.fn() }
+    ;(window as Window & { google?: unknown }).google = { accounts: { id } }
+    // Never settles, so the sign-in stays in progress for the whole test.
+    const onGoogleCredential = vi.fn(() => new Promise<void>(() => {}))
+    render(<Register onSubmit={vi.fn()} onBackToLogin={vi.fn()} onBack={vi.fn()} googleClientId="cid" onGoogleCredential={onGoogleCredential} />)
+    const { callback } = id.initialize.mock.calls[0][0]
+
+    await act(async () => { callback({ credential: 'first' }) })
+    await act(async () => { callback({ credential: 'second' }) })
+
+    expect(onGoogleCredential).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('button', { name: 'Creating account…' })).toBeDisabled()
   })
 })

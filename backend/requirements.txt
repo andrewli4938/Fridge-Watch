@@ -7,3 +7,6 @@ psycopg[binary]
 python-dotenv
 pwdlib[argon2]
 PyJWT
+# Google sign-in (US-1-T-15): verify ID tokens; needs team approval
+google-auth
+requests

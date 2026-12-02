@@ -7,6 +7,7 @@ import {
   deleteItem,
   fetchCurrentUser,
   fetchItems,
+  googleSignIn,
   loginUser,
   markItemOpened,
   registerUser,
@@ -375,5 +376,40 @@ describe('custom categories API (US-15-T-2)', () => {
     await expect(api.fetchCategories({ token: 'bad' })).rejects.toBeInstanceOf(UnauthorizedError)
     await expect(api.createCategory('Crisper', 'fridge', { token: 'bad' })).rejects.toBeInstanceOf(UnauthorizedError)
     await expect(api.deleteCategory(4, { token: 'bad' })).rejects.toBeInstanceOf(UnauthorizedError)
+  })
+})
+
+describe('googleSignIn (US-1-T-15)', () => {
+  const originalFetch = globalThis.fetch
+  const GOOGLE_FALLBACK = 'Could not sign in with Google. Please try again.'
+
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', 'http://api.test')
+  })
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch
+    vi.unstubAllEnvs()
+  })
+
+  it('US-1-T-15 AC7 googleSignIn sends the credential and returns the token', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue(mockResponse(200, { access_token: 'g-token', token_type: 'bearer' }))
+
+    await expect(googleSignIn('cred')).resolves.toBe('g-token')
+    expect(globalThis.fetch).toHaveBeenCalledWith('http://api.test/auth/google', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential: 'cred' }),
+    })
+  })
+
+  it('US-1-T-15 AC7 googleSignIn throws the fallback on a network error, a refusal, or a bad body', async () => {
+    globalThis.fetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+    await expect(googleSignIn('cred')).rejects.toThrow(GOOGLE_FALLBACK)
+
+    for (const [status, body] of [[401, { detail: 'Could not verify Google sign-in.' }], [500, null], [200, { token_type: 'bearer' }]] as const) {
+      globalThis.fetch = vi.fn().mockResolvedValue(mockResponse(status, body))
+      await expect(googleSignIn('cred')).rejects.toThrow(GOOGLE_FALLBACK)
+    }
   })
 })

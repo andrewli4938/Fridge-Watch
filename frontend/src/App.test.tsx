@@ -1503,3 +1503,104 @@ describe('Add to Home Screen banner (#139)', () => {
     expect(screen.queryByRole('note', { name: 'Add FridgeWatch to your Home Screen' })).not.toBeInTheDocument()
   })
 })
+
+describe('Google sign-in (US-1-T-15)', () => {
+  type TestWindow = Window & { google?: unknown }
+  const googleId = { initialize: vi.fn(), renderButton: vi.fn() }
+
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', 'http://localhost:8000')
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'cid')
+    vi.stubGlobal('fetch', fetchMock)
+    fetchMock.mockReset()
+    googleId.initialize.mockReset()
+    googleId.renderButton.mockReset()
+    ;(window as TestWindow).google = { accounts: { id: googleId } }
+  })
+  afterEach(() => {
+    cleanup()
+    delete (window as TestWindow).google
+    document.querySelectorAll('script[src*="accounts.google.com"]').forEach((script) => script.remove())
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  // What Google does when the person picks an account: call the callback App registered.
+  async function chooseGoogleAccount(credential = 'cred') {
+    const { callback } = googleId.initialize.mock.calls.at(-1)![0]
+    await act(async () => { callback({ credential }) })
+  }
+
+  it('US-1-T-15 AC9 continuing with Google on sign-in opens the inventory with the saved token', async () => {
+    fetchMock.mockResolvedValueOnce(reply({ access_token: 'g-token', token_type: 'bearer' }))
+    fetchMock.mockResolvedValueOnce(reply([milk]))
+    fetchMock.mockResolvedValueOnce(reply({ id: 1, email: 'sam@gmail.com', name: 'Sam' }))
+    fetchMock.mockResolvedValueOnce(reply([]))
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    await chooseGoogleAccount()
+
+    expect(await screen.findByRole('heading', { name: /^Welcome back/ })).toBeVisible()
+    expect(fetchMock.mock.calls[0][0]).toBe('http://localhost:8000/auth/google')
+    expect(fetchMock.mock.calls[0][1]?.body).toBe(JSON.stringify({ credential: 'cred' }))
+    const itemsCall = fetchMock.mock.calls.find(([url]) => String(url).endsWith('/items'))
+    expect(itemsCall?.[1]?.headers).toEqual({ Authorization: 'Bearer g-token' })
+    expect(sessionStorage.getItem('fridgewatch.accessToken')).toBe('g-token')
+  })
+
+  it('US-1-T-15 AC9 continuing with Google on create account signs in with no extra step', async () => {
+    fetchMock.mockResolvedValueOnce(reply({ access_token: 'g-token', token_type: 'bearer' }))
+    fetchMock.mockResolvedValueOnce(reply([]))
+    fetchMock.mockResolvedValueOnce(reply({ id: 1, email: 'sam@gmail.com', name: 'Sam' }))
+    fetchMock.mockResolvedValueOnce(reply([]))
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
+
+    await chooseGoogleAccount()
+
+    expect(await screen.findByRole('heading', { name: /^Welcome back/ })).toBeVisible()
+    expect(screen.queryByText('Account created. Sign in to continue.')).not.toBeInTheDocument()
+  })
+
+  it('US-1-T-15 AC10 with no Google client ID neither account screen shows Google', () => {
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', '')
+    // No stub Google either, so showing the button would add Google's script to the page.
+    delete (window as TestWindow).google
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(screen.queryByTestId('google-sign-in')).not.toBeInTheDocument()
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Create an account' }))
+    expect(screen.getByRole('heading', { name: 'Create your account' })).toBeInTheDocument()
+    expect(screen.queryByTestId('google-sign-in')).not.toBeInTheDocument()
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument()
+
+    expect(document.querySelector('script[src*="accounts.google.com"]')).toBeNull()
+    expect(googleId.initialize).not.toHaveBeenCalled()
+  })
+
+  it('US-1-T-15 AC10 with a client ID both account screens show the or divider and the Google button', () => {
+    render(<App />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(screen.getByRole('separator')).toHaveTextContent('or')
+    expect(screen.getByTestId('google-sign-in')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Create an account' }))
+    expect(screen.getByRole('separator')).toHaveTextContent('or')
+    expect(screen.getByTestId('google-sign-in')).toBeInTheDocument()
+  })
+
+  it('US-1-T-15 AC9 a refused Google sign-in shows the message and stays on the screen', async () => {
+    fetchMock.mockResolvedValueOnce(reply({ detail: 'Could not verify Google sign-in.' }, 401))
+    render(<App />)
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+
+    await chooseGoogleAccount()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not sign in with Google. Please try again.')
+    expect(screen.getByLabelText('Email')).toBeInTheDocument()
+    expect(sessionStorage.getItem('fridgewatch.accessToken')).toBeNull()
+  })
+})

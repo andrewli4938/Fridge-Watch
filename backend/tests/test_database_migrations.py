@@ -259,3 +259,54 @@ def test_US_15_T_2_AC1_migrates_categories_table_and_food_item_category_id() -> 
     assert saved_item.category_id is None
 
     engine.dispose()
+
+
+def test_US_1_T_15_AC6_password_hash_migration_is_recorded_once_and_keeps_rows() -> None:
+    engine = create_engine("sqlite://")
+    old_metadata = MetaData()
+    users = Table(
+        "users",
+        old_metadata,
+        Column("id", Integer, primary_key=True),
+        Column("email", String, nullable=False),
+        Column("name", String, nullable=True),
+        Column("password_hash", String, nullable=False),
+    )
+    # Migration 0001 needs food_items to exist, as in every older database.
+    Table(
+        "food_items",
+        old_metadata,
+        Column("id", Integer, primary_key=True),
+        Column("name", String, nullable=False),
+    )
+    old_metadata.create_all(engine)
+
+    with engine.begin() as connection:
+        connection.execute(
+            users.insert().values(id=1, email="sam@example.com", name="Sam", password_hash="existing-hash")
+        )
+
+    run_migrations(engine)
+    run_migrations(engine)
+
+    with engine.connect() as connection:
+        versions = connection.execute(
+            text("SELECT version FROM schema_migrations WHERE version = '0006_password_hash_nullable'")
+        ).all()
+        saved_user = connection.execute(
+            text("SELECT id, email, name, password_hash FROM users WHERE id = 1")
+        ).one()
+
+    # SQLite cannot drop NOT NULL, so 0006 only records itself there; PostgreSQL gets the ALTER.
+    assert len(versions) == 1
+    assert tuple(saved_user) == (1, "sam@example.com", "Sam", "existing-hash")
+
+    engine.dispose()
+
+
+def test_US_1_T_15_AC6_new_databases_allow_a_null_password_hash() -> None:
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+
+    columns = {column["name"]: column for column in inspect(engine).get_columns("users")}
+    assert columns["password_hash"]["nullable"] is True

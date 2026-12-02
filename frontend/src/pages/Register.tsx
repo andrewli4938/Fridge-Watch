@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowLeft } from 'lucide-react'
 
+import { GoogleSignInButton } from '@/components/GoogleSignInButton'
 import { Button } from '@/components/ui/Button'
 
 interface RegisterProps {
@@ -8,9 +9,12 @@ interface RegisterProps {
   onBackToLogin: () => void
   // Returns to the welcome page.
   onBack: () => void
+  // Both set: show "Continue with Google" below the form (US-1-T-15).
+  googleClientId?: string
+  onGoogleCredential?: (credential: string) => Promise<void>
 }
 
-export function Register({ onSubmit, onBackToLogin, onBack }: RegisterProps) {
+export function Register({ onSubmit, onBackToLogin, onBack, googleClientId, onGoogleCredential }: RegisterProps) {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -29,6 +33,21 @@ export function Register({ onSubmit, onBackToLogin, onBack }: RegisterProps) {
     } catch (cause: unknown) {
       // Every field is left as typed so the user can fix it and try again.
       setSubmitError(cause instanceof Error ? cause.message : 'Could not create your account. Please try again.')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  // A refused Google sign-in shows its message in the same alert as the form.
+  const handleGoogle = async (credential: string) => {
+    // One sign-in at a time: ignore a second Google choice while one is in progress.
+    if (!onGoogleCredential || isSubmitting) return
+    setSubmitError(null)
+    setIsSubmitting(true)
+    try {
+      await onGoogleCredential(credential)
+    } catch (cause: unknown) {
+      setSubmitError(cause instanceof Error ? cause.message : 'Could not sign in with Google. Please try again.')
     } finally {
       setIsSubmitting(false)
     }
@@ -107,6 +126,10 @@ export function Register({ onSubmit, onBackToLogin, onBack }: RegisterProps) {
             {isSubmitting ? 'Creating account…' : 'Create account'}
           </Button>
         </form>
+
+        {googleClientId && onGoogleCredential && (
+          <GoogleSignInButton clientId={googleClientId} onCredential={handleGoogle} />
+        )}
 
         <Button type="button" variant="link" className="mt-4 w-full text-sm" onClick={onBackToLogin}>
           Back to sign in

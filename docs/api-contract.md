@@ -44,7 +44,7 @@ Allowed `category`: `fridge`, `freezer` (default `fridge`; `"unknown"` is reject
 | DELETE | `/categories/{id}` | none | removes the category; its items move to `parent` with `category_id` cleared |
 | POST | `/auth/register` | `email`, `password`, optional `name` | `201` with `id`, `email`; see [Auth](#auth) |
 | POST | `/auth/login` | `email`, `password` | `200` with `access_token`, `token_type`; see [Auth](#auth) |
-| POST | `/auth/google` | Google ID token | `200` with `access_token`, `token_type`; see [Auth](#auth) |
+| POST | `/auth/google` | `credential` (Google ID token) | `200` with `access_token`, `token_type`; see [Auth](#auth) |
 | GET | `/me` | none | `200` with `id`, `email`, `name`; see [Auth](#auth) |
 
 ## Auth
@@ -107,9 +107,23 @@ later without the frontend changing how it stores or sends the token.
 
 ### `POST /auth/google`
 
-Verifies a Google ID token, finds the user by email or creates a new user with `name` from the
-Google profile (`password_hash` may be `null`), and returns `{ "access_token": "<JWT>",
-"token_type": "bearer" }` using the same JWT format as `POST /auth/login`.
+Request body (JSON):
+
+```json
+{ "credential": "<Google ID token from Google Identity Services>" }
+```
+
+The server checks the token with Google: signature, expiry, issuer, and an audience equal to
+`GOOGLE_CLIENT_ID`. It also requires `email_verified: true`. It then finds the user by normalized
+email or creates one with `name` from the Google profile and `password_hash` `null`. An existing
+user keeps their stored `name`; it is filled from Google only when it is `null`.
+An existing user with a password is reached only when Google hosts the email: it ends in
+`@gmail.com`, or the token has an `hd` (Google Workspace) claim.
+
+| Status | When | Body |
+|---|---|---|
+| `200` | Token verified | `{ "access_token": "<JWT>", "token_type": "bearer" }` (same format as `POST /auth/login`) |
+| `401` | `credential` missing or empty, token not valid for FridgeWatch, email missing or not verified, an existing password account whose email Google does not host, or Google sign-in not configured on the server | `{ "detail": "Could not verify Google sign-in." }` |
 
 ### `GET /me`
 

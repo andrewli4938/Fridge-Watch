@@ -18,7 +18,8 @@ class User(Base):
     id = Column(Integer, primary_key=True)
     email = Column(String, unique=True, nullable=False)
     name = Column(String, nullable=True)
-    password_hash = Column(String, nullable=False)
+    # NULL means a Google-only account with no password (US-1-T-15).
+    password_hash = Column(String, nullable=True)
 
 
 class Category(Base):
