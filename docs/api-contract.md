@@ -117,11 +117,13 @@ The server checks the token with Google: signature, expiry, issuer, and an audie
 `GOOGLE_CLIENT_ID`. It also requires `email_verified: true`. It then finds the user by normalized
 email or creates one with `name` from the Google profile and `password_hash` `null`. An existing
 user keeps their stored `name`; it is filled from Google only when it is `null`.
+An existing user with a password is reached only when Google hosts the email: it ends in
+`@gmail.com`, or the token has an `hd` (Google Workspace) claim.
 
 | Status | When | Body |
 |---|---|---|
 | `200` | Token verified | `{ "access_token": "<JWT>", "token_type": "bearer" }` (same format as `POST /auth/login`) |
-| `401` | `credential` missing or empty, token not valid for FridgeWatch, email missing or not verified, or Google sign-in not configured on the server | `{ "detail": "Could not verify Google sign-in." }` |
+| `401` | `credential` missing or empty, token not valid for FridgeWatch, email missing or not verified, an existing password account whose email Google does not host, or Google sign-in not configured on the server | `{ "detail": "Could not verify Google sign-in." }` |
 
 ### `GET /me`
 
