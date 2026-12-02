@@ -15,7 +15,7 @@ interface GoogleSignInButtonProps {
 }
 
 // Google's own "Continue with Google" button (US-1-T-15). Google's script is loaded at runtime,
-// not installed as a package. If it cannot load, the button is left out and email sign-in remains.
+// not installed as a package. If it cannot load, the button and its divider are left out.
 export function GoogleSignInButton({ clientId, onCredential }: GoogleSignInButtonProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   // Google keeps the first callback it is given, so read the latest handler through a ref.
@@ -58,7 +58,12 @@ export function GoogleSignInButton({ clientId, onCredential }: GoogleSignInButto
       script.async = true
       document.head.appendChild(script)
     }
-    const showFailure = () => setFailed(true)
+    const showFailure = () => {
+      // Remove the failed script, so the next screen to show this button tries a fresh one
+      // instead of waiting on an error event that has already fired.
+      script.remove()
+      setFailed(true)
+    }
     script.addEventListener('load', showButton)
     script.addEventListener('error', showFailure)
     return () => {
@@ -67,6 +72,16 @@ export function GoogleSignInButton({ clientId, onCredential }: GoogleSignInButto
     }
   }, [clientId])
 
+  // The "or" divider lives here, so it disappears with the button when Google cannot load.
   if (failed) return null
-  return <div ref={containerRef} data-testid="google-sign-in" className="flex min-h-11 justify-center" />
+  return (
+    <>
+      <div role="separator" className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
+        <span className="h-px flex-1 bg-border" />
+        or
+        <span className="h-px flex-1 bg-border" />
+      </div>
+      <div ref={containerRef} data-testid="google-sign-in" className="flex min-h-11 justify-center" />
+    </>
+  )
 }

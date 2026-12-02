@@ -55,4 +55,29 @@ describe('GoogleSignInButton (US-1-T-15)', () => {
 
     expect(screen.queryByTestId('google-sign-in')).not.toBeInTheDocument()
   })
+
+  it('US-1-T-15 AC8 hides the or divider together with the button when the script fails', () => {
+    render(<GoogleSignInButton clientId="cid" onCredential={vi.fn()} />)
+    expect(screen.getByRole('separator')).toHaveTextContent('or')
+
+    fireEvent.error(document.querySelector(`script[src="${GSI_SRC}"]`)!)
+
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument()
+  })
+
+  it('US-1-T-15 AC8 after a failed load the next screen adds a fresh script and can still hide', () => {
+    render(<GoogleSignInButton clientId="cid" onCredential={vi.fn()} />)
+    const failedScript = document.querySelector(`script[src="${GSI_SRC}"]`)!
+    fireEvent.error(failedScript)
+    cleanup()
+
+    // Moving to the other account screen mounts the button again.
+    render(<GoogleSignInButton clientId="cid" onCredential={vi.fn()} />)
+    const scripts = document.querySelectorAll(`script[src="${GSI_SRC}"]`)
+    expect(scripts).toHaveLength(1)
+    expect(scripts[0]).not.toBe(failedScript)
+
+    fireEvent.error(scripts[0])
+    expect(screen.queryByTestId('google-sign-in')).not.toBeInTheDocument()
+  })
 })

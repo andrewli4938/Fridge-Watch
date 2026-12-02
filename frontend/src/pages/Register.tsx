@@ -40,12 +40,16 @@ export function Register({ onSubmit, onBackToLogin, onBack, googleClientId, onGo
 
   // A refused Google sign-in shows its message in the same alert as the form.
   const handleGoogle = async (credential: string) => {
-    if (!onGoogleCredential) return
+    // One sign-in at a time: ignore a second Google choice while one is in progress.
+    if (!onGoogleCredential || isSubmitting) return
     setSubmitError(null)
+    setIsSubmitting(true)
     try {
       await onGoogleCredential(credential)
     } catch (cause: unknown) {
       setSubmitError(cause instanceof Error ? cause.message : 'Could not sign in with Google. Please try again.')
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -124,14 +128,7 @@ export function Register({ onSubmit, onBackToLogin, onBack, googleClientId, onGo
         </form>
 
         {googleClientId && onGoogleCredential && (
-          <>
-            <div role="separator" className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
-              <span className="h-px flex-1 bg-border" />
-              or
-              <span className="h-px flex-1 bg-border" />
-            </div>
-            <GoogleSignInButton clientId={googleClientId} onCredential={handleGoogle} />
-          </>
+          <GoogleSignInButton clientId={googleClientId} onCredential={handleGoogle} />
         )}
 
         <Button type="button" variant="link" className="mt-4 w-full text-sm" onClick={onBackToLogin}>

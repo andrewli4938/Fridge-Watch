@@ -1601,6 +1601,6 @@ describe('Google sign-in (US-1-T-15)', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not sign in with Google. Please try again.')
     expect(screen.getByLabelText('Email')).toBeInTheDocument()
-    expect(localStorage.getItem('fridgewatch.accessToken')).toBeNull()
+    expect(sessionStorage.getItem('fridgewatch.accessToken')).toBeNull()
   })
 })
