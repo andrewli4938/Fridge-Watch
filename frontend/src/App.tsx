@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import { DeleteButton } from '@/components/DeleteButton'
+import { EditFoodDialog } from '@/components/EditFoodDialog'
 import { MarkAsOpenedButton } from '@/components/MarkAsOpenedButton'
-import { LogoutButton } from '@/components/LogoutButton'
+import { AccountMenu } from '@/components/AccountMenu'
 import { InventoryList } from '@/pages/InventoryList'
 import { Login } from '@/pages/Login'
 import { Register } from '@/pages/Register'
@@ -11,11 +12,11 @@ import { ScannerPage, type HandoffRow } from '@/pages/ScannerPage'
 import { Welcome } from '@/pages/Welcome'
 import { Button } from '@/components/ui/Button'
 import { AddToHomeScreenHint } from '@/components/AddToHomeScreenHint'
-import { UnauthorizedError, createItem, createItemsBatch, fetchItems, googleSignIn, loginUser, registerUser } from '@/api'
+import { UnauthorizedError, createCategory, createItem, createItemsBatch, deleteCategory, fetchCategories, fetchCurrentUser, fetchItems, googleSignIn, loginUser, registerUser, updateItem } from '@/api'
 import { previewItems } from '@/data/previewItems'
 import { clearSavedToken, readSavedToken, saveToken } from '@/lib/savedToken'
 import { shouldShowAddToHomeScreenHint } from '@/lib/shouldShowAddToHomeScreenHint'
-import type { FoodItem, NewFoodItem } from '@/types/foodItem'
+import type { CustomCategory, FoodCategory, FoodItem, NewFoodItem, UpdateFoodItem } from '@/types/foodItem'
 
 function isStandaloneMode() {
   const safariNavigator = navigator as Navigator & { standalone?: boolean }
@@ -27,11 +28,14 @@ export function App() {
   // The Google button's flag (US-1-T-15): it shows only when a client ID is configured.
   const googleClientId = isPreview ? '' : (import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '')
   const showInstallHint = shouldShowAddToHomeScreenHint(navigator.userAgent, isStandaloneMode())
+  const [isInstallHintDismissed, setIsInstallHintDismissed] = useState(false)
   // The access token from sign-in, saved in the browser until Log out or a refused request
   // (US-1-T-12). A saved token signs the user straight back in when the page reloads.
   const [token, setToken] = useState<string | null>(() => (isPreview ? null : readSavedToken()))
   const [isLoggedIn, setIsLoggedIn] = useState(token !== null)
   const [items, setItems] = useState<FoodItem[]>(isPreview ? previewItems : [])
+  const [categories, setCategories] = useState<CustomCategory[]>([])
+  const [currentUserName, setCurrentUserName] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(!isPreview)
   const [error, setError] = useState<string | null>(null)
   const [requestNumber, setRequestNumber] = useState(0)
@@ -42,11 +46,12 @@ export function App() {
   // Which signed-in screen to show, and the rows the scanner handed to the review screen.
   const [screen, setScreen] = useState<'inventory' | 'scanner' | 'review'>('inventory')
   const [reviewRows, setReviewRows] = useState<HandoffRow[]>([])
+  const [editingItem, setEditingItem] = useState<FoodItem | null>(null)
   // Every request of this sign-in gets session.signal; signing out cancels them all, so a reply
   // that arrives late can never change the next user's screen or sign them out.
   const [session, setSession] = useState(() => new AbortController())
 
-  // The one way back to the login page: "Log out" passes no notice, a refused request passes one.
+  // The one way to sign out: "Log out" passes no notice, a refused request passes one.
   const signOut = useCallback((loginNotice: string | null) => {
     session.abort()
     setSession(new AbortController())
@@ -58,10 +63,15 @@ export function App() {
     setIsLoggedIn(false)
     // Clear the food so the next account to sign in never sees this one's.
     setItems(isPreview ? previewItems : [])
+    setCategories([])
+    setCurrentUserName(null)
     setReviewRows([])
+    setEditingItem(null)
     setError(null)
     setScreen('inventory')
-    setView('login')
+    // Both "Log out" and an unauthorized (401) response return to the welcome page
+    // and clear the active session (US-14-T-3, docs/planning/sprint4-plan.txt).
+    setView('welcome')
     setNotice(loginNotice)
   }, [isPreview, session, token])
   // The server refused the token (expired or invalid), so the user must sign in again.
@@ -89,36 +99,60 @@ export function App() {
     const controller = new AbortController()
 
     fetchItems({ signal: controller.signal, token: token ?? undefined })
-      .then(setItems)
+      .then(async (loadedItems) => {
+        if (controller.signal.aborted) return
+        setItems(loadedItems)
+        const loadedCategories = await fetchCategories({ signal: controller.signal, token: token ?? undefined })
+        if (!controller.signal.aborted) setCategories(loadedCategories)
+      })
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return
-        if (cause instanceof UnauthorizedError) handleUnauthorized()
+        if (cause instanceof UnauthorizedError) {
+          controller.abort()
+          handleUnauthorized()
+        }
         else setError(cause instanceof Error ? cause.message : 'Could not load your food. Please try again.')
       })
       .finally(() => {
         if (!controller.signal.aborted) setIsLoading(false)
       })
 
+    fetchCurrentUser({ signal: controller.signal, token: token ?? undefined })
+      .then((user) => {
+        if (!controller.signal.aborted) setCurrentUserName(user.name)
+      })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted) return
+        if (cause instanceof UnauthorizedError) {
+          controller.abort()
+          handleUnauthorized()
+        }
+      })
+
     return () => controller.abort()
   }, [isLoggedIn, isPreview, requestNumber, token, handleUnauthorized])
 
+  // "Back to welcome" on sign-in or create account; a notice like "Account created" is not carried back.
+  const showWelcome = () => {
+    setNotice(null)
+    setView('welcome')
+  }
+
   if (!isLoggedIn && view === 'register') {
     return (
-      <>
-        <Register
-          onSubmit={async (email, password) => {
-            // Registering does not sign the user in; they sign in on the login page next.
-            const user = await registerUser(email, password)
-            setPrefillEmail(user.email)
-            setNotice('Account created. Sign in to continue.')
-            setView('login')
-          }}
-          onBackToLogin={() => setView('login')}
-          googleClientId={googleClientId || undefined}
-          onGoogleCredential={handleGoogleCredential}
-        />
-        <AddToHomeScreenHint visible={showInstallHint} />
-      </>
+      <Register
+        onSubmit={async (email, password, name) => {
+          // Registering does not sign the user in; they sign in on the login page next.
+          const user = await registerUser(email, password, name)
+          setPrefillEmail(user.email)
+          setNotice('Account created. Sign in to continue.')
+          setView('login')
+        }}
+        onBackToLogin={() => setView('login')}
+        onBack={showWelcome}
+        googleClientId={googleClientId || undefined}
+        onGoogleCredential={handleGoogleCredential}
+      />
     )
   }
 
@@ -133,24 +167,22 @@ export function App() {
 
   if (!isLoggedIn) {
     return (
-      <>
-        <Login
-          onSubmit={async (email, password) => {
-            // Preview mode has no server, so it signs in without a token.
-            // A refused sign-in throws here, and Login shows the message.
-            finishSignIn(isPreview ? null : await loginUser(email, password))
-          }}
-          onCreateAccount={() => {
-            setNotice(null)
-            setView('register')
-          }}
-          notice={notice}
-          initialEmail={prefillEmail}
-          googleClientId={googleClientId || undefined}
-          onGoogleCredential={handleGoogleCredential}
-        />
-        <AddToHomeScreenHint visible={showInstallHint} />
-      </>
+      <Login
+        onSubmit={async (email, password) => {
+          // Preview mode has no server, so it signs in without a token.
+          // A refused sign-in throws here, and Login shows the message.
+          finishSignIn(isPreview ? null : await loginUser(email, password))
+        }}
+        onCreateAccount={() => {
+          setNotice(null)
+          setView('register')
+        }}
+        onBack={showWelcome}
+        notice={notice}
+        initialEmail={prefillEmail}
+        googleClientId={googleClientId || undefined}
+        onGoogleCredential={handleGoogleCredential}
+      />
     )
   }
 
@@ -158,17 +190,15 @@ export function App() {
     <div>
       <header className="border-b bg-card/50">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-5 py-3 sm:px-8">
-          <span className="text-sm font-semibold tracking-tight">FridgeWatch</span>
+          <div className="flex items-center gap-3">
+            <img src="/logo.svg" alt="" className="h-12 w-auto rounded-md" />
+            <span className="text-xl font-semibold tracking-tight sm:text-2xl">FridgeWatch</span>
+          </div>
           <div className="flex items-center gap-2">
-            {/* Only on the inventory: leaving the review screen this way would discard its edits. */}
-            {screen === 'inventory' && (
-              <Button variant="outline" size="sm" onClick={() => setScreen('scanner')}>Scan food</Button>
-            )}
-            <LogoutButton onLogout={() => signOut(null)} />
+            <AccountMenu onLogout={() => signOut(null)} />
           </div>
         </div>
       </header>
-      <AddToHomeScreenHint visible={showInstallHint} />
       {screen === 'scanner' && (
         <>
           <div className="mx-auto max-w-md px-4 pt-4">
@@ -177,6 +207,7 @@ export function App() {
           <ScannerPage
             token={token ?? undefined}
             signal={session.signal}
+            categories={categories}
             onUnauthorized={handleUnauthorized}
             onReview={(rows) => {
               setReviewRows(rows)
@@ -188,6 +219,7 @@ export function App() {
       {screen === 'review' && (
         <ReviewPage
           rows={reviewRows}
+          categories={categories}
           onBack={() => setScreen('inventory')}
           onSave={async (batch) => {
             // A failed save throws here, and ReviewPage shows the message and keeps the edits.
@@ -208,9 +240,55 @@ export function App() {
         />
       )}
       {screen === 'inventory' && (
-        <InventoryList
+        <>
+          <AddToHomeScreenHint
+            visible={showInstallHint && !isInstallHintDismissed}
+            onDismiss={() => setIsInstallHintDismissed(true)}
+          />
+          <InventoryList
           items={items}
+          categories={categories}
+          userName={currentUserName}
           onScanFood={() => setScreen('scanner')}
+          onCreateCategory={async (name: string, parent: FoodCategory) => {
+            if (isPreview) {
+              setCategories((current) => [
+                ...current,
+                { id: Math.max(0, ...current.map((cat) => cat.id)) + 1, name, parent },
+              ])
+              return
+            }
+
+            const { signal } = session
+            try {
+              const created = await createCategory(name, parent, { token: token ?? undefined, signal })
+              if (signal.aborted) return
+              setCategories((current) => [...current, created])
+            } catch (cause) {
+              if (signal.aborted) return
+              if (cause instanceof UnauthorizedError) return handleUnauthorized()
+              throw cause
+            }
+          }}
+          onDeleteCategory={async (categoryId: number) => {
+            if (isPreview) {
+              setCategories((current) => current.filter((cat) => cat.id !== categoryId))
+              setItems((current) => current.map((item) => (item.category_id === categoryId ? { ...item, category_id: null } : item)))
+              return
+            }
+
+            const { signal } = session
+            try {
+              await deleteCategory(categoryId, { token: token ?? undefined, signal })
+              if (signal.aborted) return
+              setCategories((current) => current.filter((cat) => cat.id !== categoryId))
+              setItems((current) => current.map((item) => (item.category_id === categoryId ? { ...item, category_id: null } : item)))
+            } catch (cause) {
+              if (signal.aborted) return
+              if (cause instanceof UnauthorizedError) return handleUnauthorized()
+              throw cause
+            }
+          }}
           onAddFood={async (newItem: NewFoodItem) => {
             if (isPreview) {
               setItems((currentItems) => [
@@ -247,6 +325,9 @@ export function App() {
           }}
           renderItemAction={(item) => (
             <div className="flex flex-wrap items-start gap-2">
+              <Button variant="outline" size="sm" onClick={() => setEditingItem(item)}>
+                Edit
+              </Button>
               {item.category !== 'freezer' && (
                 <MarkAsOpenedButton
                   item={item}
@@ -272,7 +353,43 @@ export function App() {
               )}
             </div>
           )}
-        />
+          />
+          {editingItem && (
+            <EditFoodDialog
+              item={editingItem}
+              categories={categories}
+              onClose={() => setEditingItem(null)}
+              onSubmit={async (changes: UpdateFoodItem) => {
+                if (isPreview) {
+                  const updated = {
+                    ...editingItem,
+                    ...changes,
+                    effective_expiration_date: changes.expiration_override_date
+                      ?? changes.printed_expiration_date
+                      ?? null,
+                    status: 'unknown' as const,
+                  }
+                  setItems((current) => current.map((item) => item.id === updated.id ? updated : item))
+                  return
+                }
+
+                const { signal } = session
+                try {
+                  const updated = await updateItem(editingItem.id, changes, {
+                    token: token ?? undefined,
+                    signal,
+                  })
+                  if (signal.aborted) return
+                  setItems((current) => current.map((item) => item.id === updated.id ? updated : item))
+                } catch (cause) {
+                  if (signal.aborted) return
+                  if (cause instanceof UnauthorizedError) return handleUnauthorized()
+                  throw cause
+                }
+              }}
+            />
+          )}
+        </>
       )}
     </div>
   )

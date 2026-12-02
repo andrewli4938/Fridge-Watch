@@ -9,7 +9,7 @@
 | `name` | String, nullable (US-1-T-13) | unchanged; set from Google only on create, or when it is still `NULL` |
 | `password_hash` | String, **not null** | String, **nullable**. `NULL` means a Google-only account |
 
-**Migration `0004_password_hash_nullable`**:
+**Migration `0006_password_hash_nullable`**:
 - **PostgreSQL**: `ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL`, when `users` exists.
 - **SQLite**: no statement; the version is only recorded.
 - Runs once. Changes no rows.

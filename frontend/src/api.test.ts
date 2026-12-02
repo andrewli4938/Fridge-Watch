@@ -5,11 +5,13 @@ import {
   createItem,
   createItemsBatch,
   deleteItem,
+  fetchCurrentUser,
   fetchItems,
   googleSignIn,
   loginUser,
   markItemOpened,
   registerUser,
+  updateItem,
 } from './api'
 import type { NewBatchItem } from '@/types/foodItem'
 
@@ -22,6 +24,61 @@ function mockResponse(status: number, body: unknown) {
     json: async () => body,
   } as unknown as Response
 }
+
+describe('updateItem (US-4-T-1)', () => {
+  const originalFetch = globalThis.fetch
+
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', 'http://api.test')
+  })
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch
+    vi.unstubAllEnvs()
+  })
+
+  it('US-4-T-1 AC4 sends an authenticated contract-shaped PATCH and returns the item', async () => {
+    const updated = {
+      id: 7, name: 'Yogurt', category: 'fridge', category_id: null, food_type: 'dairy', barcode: null,
+      printed_expiration_date: null, opened_date: null, shelf_life_days: null,
+      expiration_override_date: '2026-12-20', effective_expiration_date: '2026-12-20', status: 'fresh',
+    }
+    globalThis.fetch = vi.fn().mockResolvedValue(mockResponse(200, updated))
+    const changes = { name: 'Yogurt', expiration_override_date: '2026-12-20' }
+
+    await expect(updateItem(7, changes, { token: 'abc' })).resolves.toEqual(updated)
+    expect(globalThis.fetch).toHaveBeenCalledWith('http://api.test/items/7', {
+      signal: undefined,
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer abc' },
+      body: JSON.stringify(changes),
+    })
+  })
+})
+
+describe('fetchCurrentUser (US-16-T-2)', () => {
+  const originalFetch = globalThis.fetch
+
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', 'http://api.test')
+  })
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch
+    vi.unstubAllEnvs()
+  })
+
+  it('US-16-T-2 AC1 requests GET /me with the bearer token and returns the current user', async () => {
+    const currentUser = { id: 7, email: 'sam@example.com', name: 'Sam' }
+    globalThis.fetch = vi.fn().mockResolvedValue(mockResponse(200, currentUser))
+
+    await expect(fetchCurrentUser({ token: 'abc' })).resolves.toEqual(currentUser)
+    expect(globalThis.fetch).toHaveBeenCalledWith('http://api.test/me', {
+      signal: undefined,
+      headers: { Authorization: 'Bearer abc' },
+    })
+  })
+})
 
 describe('registerUser (US-1-T-9)', () => {
   const originalFetch = globalThis.fetch
@@ -39,22 +96,22 @@ describe('registerUser (US-1-T-9)', () => {
     globalThis.fetch = vi.fn().mockResolvedValue(
       mockResponse(409, { detail: 'An account with this email already exists.' }),
     )
-    await expect(registerUser('sam@example.com', 'password123'))
+    await expect(registerUser('sam@example.com', 'password123', ''))
       .rejects.toThrow('An account with this email already exists.')
 
     globalThis.fetch = vi.fn().mockResolvedValue(
       mockResponse(400, { detail: 'Enter a valid email address.' }),
     )
-    await expect(registerUser('sam', 'password123')).rejects.toThrow('Enter a valid email address.')
+    await expect(registerUser('sam', 'password123', '')).rejects.toThrow('Enter a valid email address.')
   })
 
   it('US-1-T-9 AC9 registerUser throws the fallback on network errors and other statuses', async () => {
     globalThis.fetch = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
-    await expect(registerUser('sam@example.com', 'password123')).rejects.toThrow(FALLBACK)
+    await expect(registerUser('sam@example.com', 'password123', '')).rejects.toThrow(FALLBACK)
 
     for (const status of [500, 422]) {
       globalThis.fetch = vi.fn().mockResolvedValue(mockResponse(status, { detail: 'server text' }))
-      await expect(registerUser('sam@example.com', 'password123')).rejects.toThrow(FALLBACK)
+      await expect(registerUser('sam@example.com', 'password123', '')).rejects.toThrow(FALLBACK)
     }
   })
 
@@ -66,7 +123,33 @@ describe('registerUser (US-1-T-9)', () => {
       json: async () => { throw new SyntaxError('Unexpected end of JSON input') },
     } as unknown as Response)
 
-    await expect(registerUser('sam@example.com', 'password123')).rejects.toThrow(FALLBACK)
+    await expect(registerUser('sam@example.com', 'password123', '')).rejects.toThrow(FALLBACK)
+  })
+})
+
+describe('registerUser name (US-1-T-14)', () => {
+  const originalFetch = globalThis.fetch
+
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', 'http://api.test')
+  })
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch
+    vi.unstubAllEnvs()
+  })
+
+  it('US-1-T-14 AC1 registerUser sends the name as typed with the email and password', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue(mockResponse(201, { id: 1, email: 'sam@example.com' }))
+
+    await registerUser('sam@example.com', 'password123', '  Sam  ')
+
+    // The server trims the name and stores a blank one as null, so the app sends it untouched.
+    expect(globalThis.fetch).toHaveBeenCalledWith('http://api.test/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'sam@example.com', password: 'password123', name: '  Sam  ' }),
+    })
   })
 })
 
@@ -256,6 +339,43 @@ describe('category validation (US-15-T-1)', () => {
 
     globalThis.fetch = vi.fn().mockResolvedValue(mockResponse(200, unknownCategoryItem))
     await expect(markItemOpened(1)).rejects.toThrow('The inventory service returned an unexpected response.')
+  })
+})
+
+describe('custom categories API (US-15-T-2)', () => {
+  const originalFetch = globalThis.fetch
+
+  beforeEach(() => {
+    vi.stubEnv('VITE_API_URL', 'http://api.test')
+  })
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch
+    vi.unstubAllEnvs()
+  })
+
+  it('US-15-T-2 AC7 fetchCategories, createCategory, and deleteCategory send Bearer token and handle 401', async () => {
+    const api = await import('./api')
+    const cat = { id: 4, name: 'Crisper', parent: 'fridge' }
+
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(mockResponse(200, [cat]))
+      .mockResolvedValueOnce(mockResponse(201, cat))
+      .mockResolvedValueOnce({ ok: true, status: 204, json: async () => null } as unknown as Response)
+    globalThis.fetch = fetchMock
+
+    await expect(api.fetchCategories({ token: 'tok' })).resolves.toEqual([cat])
+    await expect(api.createCategory('Crisper', 'fridge', { token: 'tok' })).resolves.toEqual(cat)
+    await expect(api.deleteCategory(4, { token: 'tok' })).resolves.toBeUndefined()
+
+    expect(fetchMock.mock.calls[0][1]?.headers).toEqual({ Authorization: 'Bearer tok' })
+    expect(fetchMock.mock.calls[1][1]?.headers).toEqual({ 'Content-Type': 'application/json', Authorization: 'Bearer tok' })
+    expect(fetchMock.mock.calls[2][1]?.headers).toEqual({ Authorization: 'Bearer tok' })
+
+    globalThis.fetch = vi.fn().mockResolvedValue(mockResponse(401, { detail: 'Not authenticated' }))
+    await expect(api.fetchCategories({ token: 'bad' })).rejects.toBeInstanceOf(UnauthorizedError)
+    await expect(api.createCategory('Crisper', 'fridge', { token: 'bad' })).rejects.toBeInstanceOf(UnauthorizedError)
+    await expect(api.deleteCategory(4, { token: 'bad' })).rejects.toBeInstanceOf(UnauthorizedError)
   })
 })
 

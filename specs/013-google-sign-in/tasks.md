@@ -38,11 +38,11 @@ description: "Task list for US-1-T-15: sign in with Google"
 
 - [X] T004 [P] In `backend/tests/test_database_migrations.py`, add `test_US_1_T_15_password_hash_migration_is_recorded_once_and_keeps_rows`.
   - On a `sqlite://` engine with an old `users` table (`password_hash` `NOT NULL`) and one row, run `run_migrations(engine)` twice.
-  - Assert that `schema_migrations` contains `0004_password_hash_nullable` exactly once and the row is unchanged. SQLite has no `ALTER`, per research R4.
+  - Assert that `schema_migrations` contains `0006_password_hash_nullable` exactly once and the row is unchanged. SQLite has no `ALTER`, per research R4.
 - [X] T005 [P] In `backend/tests/test_database_migrations.py`, add `test_US_1_T_15_new_databases_allow_a_null_password_hash`. Run `Base.metadata.create_all` on a fresh `sqlite://` engine and assert that inspecting `users.password_hash` gives `nullable` True.
 - [X] T006 In `backend/models.py`, change `password_hash = Column(String, nullable=False)` to `password_hash = Column(String, nullable=True)`, with a comment that `NULL` means a Google-only account.
 - [X] T007 In `backend/migrations/runner.py`:
-  - Add `PASSWORD_OPTIONAL_MIGRATION_VERSION = "0004_password_hash_nullable"` and `_apply_password_optional_migration(connection, applied_versions)`. If the version is already applied, return. If `users` exists and `connection.dialect.name == "postgresql"`, execute `ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL`. Always insert the version.
+  - Add `PASSWORD_OPTIONAL_MIGRATION_VERSION = "0006_password_hash_nullable"` and `_apply_password_optional_migration(connection, applied_versions)`. If the version is already applied, return. If `users` exists and `connection.dialect.name == "postgresql"`, execute `ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL`. Always insert the version.
   - Add a comment explaining that SQLite is skipped by design (research R4).
   - Call it last in `run_migrations`.
 - [X] T008 In `docs/api-contract.md`, replace the `### POST /auth/google` section with the text in `specs/013-google-sign-in/contracts/auth-google.md` ("POST /auth/google" table and request body). Also update the endpoint-table row's request cell to `` `credential` (Google ID token) ``. Leave everything else in the contract unchanged.
@@ -165,7 +165,7 @@ description: "Task list for US-1-T-15: sign in with Google"
 
 - [X] T030 Run `pytest backend/tests -q`, then `npm run lint && npm run typecheck && npx vitest run && npm run build` in `frontend/`. Fix only what this task caused, and list the failures that were already there from T001.
 - [ ] T031 Before committing T008, the user announces the `POST /auth/google` contract change, the nullable `password_hash` and the two new Python packages in the group chat (constitution V and the dependency rule). Record this in the PR description.
-- [ ] T032 Run the manual steps in `specs/013-google-sign-in/quickstart.md` once Rin or Jen has set up the Google OAuth client and the env vars. Until then, note in the PR that this was verified only against the stubs. Take a Supabase `pg_dump` before the deploy runs migration 0004.
+- [ ] T032 Run the manual steps in `specs/013-google-sign-in/quickstart.md` once Rin or Jen has set up the Google OAuth client and the env vars. Until then, note in the PR that this was verified only against the stubs. Take a Supabase `pg_dump` before the deploy runs migration 0006.
 
 ---
 

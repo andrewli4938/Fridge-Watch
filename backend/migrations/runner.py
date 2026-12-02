@@ -3,6 +3,7 @@
 from sqlalchemy import (
     Column,
     DateTime,
+    Integer,
     MetaData,
     String,
     Table,
@@ -15,7 +16,9 @@ from sqlalchemy.engine import Connection, Engine
 MIGRATION_VERSION = "0001_add_product_barcode_schema"
 USER_NAME_MIGRATION_VERSION = "0002_add_user_name"
 REMOVE_UNKNOWN_MIGRATION_VERSION = "0003_remove_unknown_category"
-PASSWORD_OPTIONAL_MIGRATION_VERSION = "0004_password_hash_nullable"
+EXPIRATION_OVERRIDE_MIGRATION_VERSION = "0004_add_expiration_override_date"
+CUSTOM_CATEGORIES_MIGRATION_VERSION = "0005_add_custom_categories"
+PASSWORD_OPTIONAL_MIGRATION_VERSION = "0006_password_hash_nullable"
 
 _migration_metadata = MetaData()
 _schema_migrations = Table(
@@ -31,6 +34,15 @@ _products = Table(
     Column("brand", String, nullable=True),
     Column("food_type", String, nullable=True),
     Column("fetched_at", DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")),
+)
+_categories = Table(
+    "categories",
+    _migration_metadata,
+    Column("id", Integer, primary_key=True),
+    Column("user_id", Integer, nullable=False),
+    Column("name", String, nullable=False),
+    Column("parent", String, nullable=False),
+    Column("created_at", DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")),
 )
 
 
@@ -105,6 +117,60 @@ def _apply_remove_unknown_category_migration(
     )
 
 
+def _apply_expiration_override_migration(
+    connection: Connection, applied_versions: set[str]
+) -> None:
+    """Add the nullable manual expiration override to existing food items."""
+    if EXPIRATION_OVERRIDE_MIGRATION_VERSION in applied_versions:
+        return
+
+    inspector = inspect(connection)
+    if not inspector.has_table("food_items"):
+        return
+
+    existing_columns = {
+        column["name"] for column in inspector.get_columns("food_items")
+    }
+    if "expiration_override_date" not in existing_columns:
+        connection.execute(
+            text(
+                "ALTER TABLE food_items "
+                "ADD COLUMN expiration_override_date DATE"
+            )
+        )
+
+    connection.execute(
+        _schema_migrations.insert().values(
+            version=EXPIRATION_OVERRIDE_MIGRATION_VERSION
+        )
+    )
+
+
+def _apply_custom_categories_migration(
+    connection: Connection, applied_versions: set[str]
+) -> None:
+    """Create the categories table and add nullable category_id to food_items."""
+    if CUSTOM_CATEGORIES_MIGRATION_VERSION in applied_versions:
+        return
+
+    inspector = inspect(connection)
+    if not inspector.has_table("food_items"):
+        return
+
+    _categories.create(connection, checkfirst=True)
+    existing_columns = {
+        column["name"] for column in inspector.get_columns("food_items")
+    }
+    if "category_id" not in existing_columns:
+        connection.execute(
+            text("ALTER TABLE food_items ADD COLUMN category_id INTEGER")
+        )
+
+    connection.execute(
+        _schema_migrations.insert().values(version=CUSTOM_CATEGORIES_MIGRATION_VERSION)
+    )
+
+
 def _apply_password_optional_migration(
     connection: Connection, applied_versions: set[str]
 ) -> None:
@@ -135,4 +201,6 @@ def run_migrations(engine: Engine) -> None:
         _apply_product_barcode_migration(connection, applied_versions)
         _apply_user_name_migration(connection, applied_versions)
         _apply_remove_unknown_category_migration(connection, applied_versions)
+        _apply_expiration_override_migration(connection, applied_versions)
+        _apply_custom_categories_migration(connection, applied_versions)
         _apply_password_optional_migration(connection, applied_versions)

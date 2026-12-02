@@ -1,11 +1,39 @@
-import type { FoodItem, NewBatchItem, NewFoodItem } from '@/types/foodItem'
+import type { CustomCategory, FoodCategory, FoodItem, NewBatchItem, NewFoodItem, UpdateFoodItem } from '@/types/foodItem'
 
-// Thrown on any 401 from an inventory or product call, so the app can return to login.
+// Thrown on any 401 from an authenticated call, so the app can return to login.
 export class UnauthorizedError extends Error {}
 
-interface FetchItemsOptions {
+interface AuthenticatedRequestOptions {
   signal?: AbortSignal
   token?: string
+}
+
+export interface CurrentUser {
+  id: number
+  email: string
+  name: string | null
+}
+
+export async function fetchCurrentUser({ signal, token }: AuthenticatedRequestOptions = {}): Promise<CurrentUser> {
+  const baseUrl = import.meta.env.VITE_API_URL?.replace(/\/+$/, '')
+  if (!baseUrl) throw new Error('The profile service is not configured.')
+
+  const response = await fetch(`${baseUrl}/me`, {
+    signal,
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+  })
+
+  if (response.status === 401) throw new UnauthorizedError('Please sign in again.')
+  if (!response.ok) throw new Error('Could not load your profile.')
+
+  const user: unknown = await response.json().catch(() => null)
+  if (user === null || typeof user !== 'object') throw new Error('Could not load your profile.')
+  const fields = user as Record<string, unknown>
+  if (typeof fields.id !== 'number' || typeof fields.email !== 'string' ||
+      (fields.name !== null && typeof fields.name !== 'string')) {
+    throw new Error('Could not load your profile.')
+  }
+  return user as CurrentUser
 }
 
 interface CreateItemOptions {
@@ -81,6 +109,7 @@ function isFoodItem(value: unknown): value is FoodItem {
   const item = value as Record<string, unknown>
   return typeof item.id === 'number' && typeof item.name === 'string' &&
     ['fridge', 'freezer'].includes(String(item.category)) &&
+    (item.category_id === undefined || item.category_id === null || typeof item.category_id === 'number') &&
     ['fresh', 'expiring_soon', 'expired', 'unknown'].includes(String(item.status)) &&
     (item.printed_expiration_date === null || typeof item.printed_expiration_date === 'string') &&
     (item.opened_date === null || typeof item.opened_date === 'string') &&
@@ -88,7 +117,7 @@ function isFoodItem(value: unknown): value is FoodItem {
     (item.effective_expiration_date === null || typeof item.effective_expiration_date === 'string')
 }
 
-export async function fetchItems({ signal, token }: FetchItemsOptions = {}): Promise<FoodItem[]> {
+export async function fetchItems({ signal, token }: AuthenticatedRequestOptions = {}): Promise<FoodItem[]> {
   const baseUrl = import.meta.env.VITE_API_URL?.replace(/\/+$/, '')
   if (!baseUrl) throw new Error('The inventory service is not configured.')
 
@@ -149,6 +178,39 @@ export async function markItemOpened(itemId: number, { token, signal }: CreateIt
   return updated
 }
 
+const UPDATE_FAILED_MESSAGE = 'Could not save changes. Please try again.'
+
+export async function updateItem(
+  itemId: number,
+  changes: UpdateFoodItem,
+  { token, signal }: CreateItemOptions = {},
+): Promise<FoodItem> {
+  const baseUrl = import.meta.env.VITE_API_URL?.replace(/\/+$/, '')
+  if (!baseUrl) throw new Error(UPDATE_FAILED_MESSAGE)
+
+  let response: Response
+  try {
+    response = await fetch(`${baseUrl}/items/${itemId}`, {
+      signal,
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(changes),
+    })
+  } catch {
+    throw new Error(UPDATE_FAILED_MESSAGE)
+  }
+
+  if (response.status === 401) throw new UnauthorizedError('Please sign in again to edit food.')
+  if (!response.ok) throw new Error(UPDATE_FAILED_MESSAGE)
+
+  const updated: unknown = await response.json().catch(() => null)
+  if (!isFoodItem(updated) || updated.id !== itemId) throw new Error(UPDATE_FAILED_MESSAGE)
+  return updated
+}
+
 const DELETE_FAILED_MESSAGE = 'Could not delete item. Try again.'
 
 export async function deleteItem(itemId: number, { token, signal }: CreateItemOptions = {}): Promise<void> {
@@ -177,7 +239,8 @@ export interface RegisteredUser {
 
 const REGISTER_FALLBACK_MESSAGE = 'Could not create your account. Please try again.'
 
-export async function registerUser(email: string, password: string): Promise<RegisteredUser> {
+// The name is sent as typed: the server trims it and stores a blank one as null (US-1-T-13).
+export async function registerUser(email: string, password: string, name: string): Promise<RegisteredUser> {
   const baseUrl = import.meta.env.VITE_API_URL?.replace(/\/+$/, '')
   if (!baseUrl) throw new Error(REGISTER_FALLBACK_MESSAGE)
 
@@ -186,7 +249,7 @@ export async function registerUser(email: string, password: string): Promise<Reg
     response = await fetch(`${baseUrl}/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, name }),
     })
   } catch {
     // Network failure: the server could not be reached.
@@ -245,6 +308,95 @@ export async function loginUser(email: string, password: string): Promise<string
     throw new Error(LOGIN_FALLBACK_MESSAGE)
   }
   return fields.access_token
+}
+
+function isCustomCategory(value: unknown): value is CustomCategory {
+  if (value === null || typeof value !== 'object') return false
+  const cat = value as Record<string, unknown>
+  return typeof cat.id === 'number' &&
+    typeof cat.name === 'string' &&
+    (cat.parent === 'fridge' || cat.parent === 'freezer')
+}
+
+export async function fetchCategories({ signal, token }: AuthenticatedRequestOptions = {}): Promise<CustomCategory[]> {
+  const baseUrl = import.meta.env.VITE_API_URL?.replace(/\/+$/, '')
+  if (!baseUrl) throw new Error('The inventory service is not configured.')
+
+  const response = await fetch(`${baseUrl}/categories`, {
+    signal,
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+  })
+
+  if (response.status === 401) throw new UnauthorizedError('Please sign in again to view your categories.')
+  if (!response.ok) throw new Error('Could not load categories. Please try again.')
+
+  const data: unknown = await response.json()
+  if (!Array.isArray(data) || !data.every(isCustomCategory)) {
+    throw new Error('The inventory service returned an unexpected response.')
+  }
+  return data
+}
+
+const CREATE_CATEGORY_FAILED_MESSAGE = 'Could not create category. Please try again.'
+
+export async function createCategory(
+  name: string,
+  parent: FoodCategory,
+  { token, signal }: CreateItemOptions = {},
+): Promise<CustomCategory> {
+  const baseUrl = import.meta.env.VITE_API_URL?.replace(/\/+$/, '')
+  if (!baseUrl) throw new Error(CREATE_CATEGORY_FAILED_MESSAGE)
+
+  let response: Response
+  try {
+    response = await fetch(`${baseUrl}/categories`, {
+      signal,
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ name, parent }),
+    })
+  } catch {
+    throw new Error(CREATE_CATEGORY_FAILED_MESSAGE)
+  }
+
+  if (response.status === 401) throw new UnauthorizedError('Please sign in again to create a category.')
+  if (response.status === 400 || response.status === 409) {
+    const body: unknown = await response.json().catch(() => null)
+    const detail = body !== null && typeof body === 'object' ? (body as Record<string, unknown>).detail : null
+    throw new Error(typeof detail === 'string' ? detail : CREATE_CATEGORY_FAILED_MESSAGE)
+  }
+  if (response.status !== 201) throw new Error(CREATE_CATEGORY_FAILED_MESSAGE)
+
+  const created: unknown = await response.json().catch(() => null)
+  if (!isCustomCategory(created)) throw new Error(CREATE_CATEGORY_FAILED_MESSAGE)
+  return created
+}
+
+const DELETE_CATEGORY_FAILED_MESSAGE = 'Could not delete category. Please try again.'
+
+export async function deleteCategory(
+  categoryId: number,
+  { token, signal }: CreateItemOptions = {},
+): Promise<void> {
+  const baseUrl = import.meta.env.VITE_API_URL?.replace(/\/+$/, '')
+  if (!baseUrl) throw new Error(DELETE_CATEGORY_FAILED_MESSAGE)
+
+  let response: Response
+  try {
+    response = await fetch(`${baseUrl}/categories/${categoryId}`, {
+      signal,
+      method: 'DELETE',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    })
+  } catch {
+    throw new Error(DELETE_CATEGORY_FAILED_MESSAGE)
+  }
+
+  if (response.status === 401) throw new UnauthorizedError('Please sign in again to delete a category.')
+  if (!response.ok) throw new Error(DELETE_CATEGORY_FAILED_MESSAGE)
 }
 
 const GOOGLE_FALLBACK_MESSAGE = 'Could not sign in with Google. Please try again.'

@@ -20,8 +20,8 @@ With `VITE_GOOGLE_CLIENT_ID` unset, sign-in and create account look exactly like
 - Rin or Jen creates an OAuth client (type "Web application") in Google Cloud.
 - Authorized JavaScript origins: `http://localhost:5173` and the final domain.
 - Set `GOOGLE_CLIENT_ID` in `backend/.env` and `VITE_GOOGLE_CLIENT_ID` in `frontend/.env.local` to the same ID.
-- **Old local SQLite database**: its `password_hash` is still `NOT NULL` (migration 0004 skips SQLite, see [research.md](research.md#r4-migration-0004-nullable-password_hash)). Recreate it before testing a Google-only sign-up.
-- **Supabase**: take a `pg_dump` first. Migration 0004 runs at backend startup.
+- **Old local SQLite database**: its `password_hash` is still `NOT NULL` (migration 0006 skips SQLite, see [research.md](research.md#r4-migration-0006-nullable-password_hash)). Recreate it before testing a Google-only sign-up.
+- **Supabase**: take a `pg_dump` first. Migration 0006 runs at backend startup.
 
 **Steps**:
 1. On sign-in, choose Continue with Google with a new Google account. The inventory opens. `GET /me` shows the Google email and name.

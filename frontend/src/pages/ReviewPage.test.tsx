@@ -412,4 +412,21 @@ describe('ReviewPage bulk edits (US-7-T-3)', () => {
     expect(rowLocationValues).toEqual(['fridge', 'freezer'])
     expect(bulkLocationValues).toEqual(['', 'fridge', 'freezer'])
   })
+
+  it('US-15-T-2 AC6 includes custom categories in row and bulk selects and submits category_id', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined)
+    render(
+      <ReviewPage
+        rows={[yogurt]}
+        categories={[{ id: 9, name: 'Deep Freeze', parent: 'freezer' }]}
+        onBack={vi.fn()}
+        onSave={onSave}
+      />,
+    )
+
+    fireEvent.change(field('Location', 1), { target: { value: 'custom:9' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save all' }))
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    expect(onSave.mock.calls[0][0][0]).toMatchObject({ category: 'freezer', category_id: 9 })
+  })
 })

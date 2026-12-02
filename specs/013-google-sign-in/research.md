@@ -21,9 +21,9 @@
 - **Decision**: `email = normalize_email(claims["email"])`, then `_find_user_by_email`. If the user exists and `user.name is None`, set `name = _normalize_name(claims.get("name"))`. If not, create `User(email, name=_normalize_name(claims.get("name")), password_hash=None)`. If two first-time sign-ins race (`IntegrityError` on commit), roll back and re-read the user that the other request created.
 - **Rationale**: This follows the spec's FR-004 and FR-005 and the user's same-email decision, and reuses register's helpers. The race handling mirrors what register already does.
 
-## R4. Migration 0004: nullable `password_hash`
+## R4. Migration 0006: nullable `password_hash`
 
-- **Decision**: Add `PASSWORD_OPTIONAL_MIGRATION_VERSION = "0004_password_hash_nullable"`. On `connection.dialect.name == "postgresql"`, run `ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL` when `users` exists. On every dialect, record the version once. Change the model to `nullable=True`, so newly created databases (tests, fresh SQLite) are already nullable.
+- **Decision**: Add `PASSWORD_OPTIONAL_MIGRATION_VERSION = "0006_password_hash_nullable"`. On `connection.dialect.name == "postgresql"`, run `ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL` when `users` exists. On every dialect, record the version once. Change the model to `nullable=True`, so newly created databases (tests, fresh SQLite) are already nullable.
 - **Rationale**: This is the user's choice on 2026-11-28. Supabase is the shared database that matters. SQLite can't drop `NOT NULL` without rebuilding the table, and rebuilding risks `food_items` data. An old laptop SQLite database will refuse a Google-only sign-up (500) until it is recreated, which quickstart documents.
 - **Safety**: `DROP NOT NULL` changes no row. Take a `pg_dump` before running it on Supabase (sprint plan rule).
 

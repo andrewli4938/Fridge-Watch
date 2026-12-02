@@ -11,7 +11,7 @@
 - It finds the user by the normalized email, or creates one with `name` from the token and `password_hash = NULL`.
 - It returns the same `{access_token, token_type}` as `POST /auth/login`, from the existing `create_access_token`.
 - `/auth/login` treats a `NULL` hash as a wrong password.
-- Migration `0004` drops `NOT NULL` on `users.password_hash` on PostgreSQL only. The model becomes `nullable=True`.
+- Migration `0006` drops `NOT NULL` on `users.password_hash` on PostgreSQL only. The model becomes `nullable=True`.
 
 **Frontend.** A `GoogleSignInButton` loads Google Identity Services (a script, not an npm package) and renders Google's "Continue with Google" button.
 - It shows only when `VITE_GOOGLE_CLIENT_ID` is set; that variable is the flag.
@@ -85,11 +85,11 @@ backend/
 ├── auth.py                       # + verify_google_credential(); verify_password handles None
 ├── main.py                       # + GoogleSignInRequest, POST /auth/google; login null-hash check
 ├── models.py                     # password_hash nullable=True
-├── migrations/runner.py          # + 0004 (PostgreSQL only)
+├── migrations/runner.py          # + 0006 (PostgreSQL only)
 └── tests/
     ├── test_auth_google.py       # NEW
     ├── test_auth_login.py        # + Google-only account refused
-    └── test_database_migrations.py  # + 0004 is a no-op on SQLite and is recorded once
+    └── test_database_migrations.py  # + 0006 is a no-op on SQLite and is recorded once
 
 frontend/
 ├── .env.example                  # + VITE_GOOGLE_CLIENT_ID

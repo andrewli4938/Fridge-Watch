@@ -213,6 +213,43 @@ describe('ScannerPage (US-9-T-3)', () => {
     expect(handleScan).not.toHaveBeenCalled()
     expect(screen.getByRole('alert')).toHaveTextContent(/please enter a numeric barcode/i)
   })
+
+  it('keeps the camera running across scans and location changes instead of stopping and re-requesting (#141)', async () => {
+    vi.mocked(productApi.getProduct).mockResolvedValue({
+      barcode: '012345678905',
+      name: 'Organic Milk',
+      food_type: 'dairy',
+    })
+    await renderScannerPage()
+
+    expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledTimes(1)
+    expect(mockTrack.stop).not.toHaveBeenCalled()
+    expect(mockStart).toHaveBeenCalledTimes(1)
+    expect(mockStop).not.toHaveBeenCalled()
+
+    await act(async () => {
+      capturedScanSuccessCallback!('012345678905')
+      vi.advanceTimersByTime(160)
+      await Promise.resolve()
+    })
+
+    const picker = screen.getByRole('combobox', { name: /location|adding to/i })
+    fireEvent.change(picker, { target: { value: 'freezer' } })
+
+    await act(async () => {
+      capturedScanSuccessCallback!('987654321098')
+      vi.advanceTimersByTime(160)
+      await Promise.resolve()
+    })
+
+    expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledTimes(1)
+    expect(mockTrack.stop).not.toHaveBeenCalled()
+    expect(mockStart).toHaveBeenCalledTimes(1)
+    expect(mockStop).not.toHaveBeenCalled()
+    const items = screen.getAllByRole('listitem')
+    expect(items[0]).toHaveTextContent(/fridge/i)
+    expect(items[1]).toHaveTextContent(/freezer/i)
+  })
 })
 
 describe('ScannerPage (US-9-T-4)', () => {
@@ -260,6 +297,39 @@ describe('ScannerPage (US-9-T-4)', () => {
     const picker = screen.getByRole('combobox', { name: /location|adding to/i }) as HTMLSelectElement
     expect(picker).toHaveValue('fridge')
     expect(Array.from(picker.options).map((option) => option.value)).toEqual(['fridge', 'freezer'])
+  })
+
+  it('US-15-T-2 AC6 passes selected custom category parent and category_id to onReview', async () => {
+    vi.mocked(productApi.getProduct).mockResolvedValueOnce({
+      barcode: '123456789012',
+      name: 'Ice Cream',
+      food_type: 'dairy',
+    })
+    const onReview = vi.fn()
+    render(
+      <ScannerPage
+        categories={[{ id: 5, name: 'Dessert Shelf', parent: 'freezer' }]}
+        onReview={onReview}
+      />,
+    )
+
+    fireEvent.change(screen.getByRole('combobox', { name: /location|adding to/i }), {
+      target: { value: 'custom:5' },
+    })
+    fireEvent.change(screen.getByLabelText(/enter barcode/i), { target: { value: '123456789012' } })
+    fireEvent.click(screen.getByRole('button', { name: /scan|submit barcode/i }))
+    await screen.findByText('Ice Cream')
+
+    fireEvent.click(screen.getByRole('button', { name: /review/i }))
+    expect(onReview).toHaveBeenCalledWith([
+      {
+        barcode: '123456789012',
+        name: 'Ice Cream',
+        category: 'freezer',
+        category_id: 5,
+        food_type: 'dairy',
+      },
+    ])
   })
 
   it('US-9-T-4: AC 1 - after a successful decode, a row appears in the session list showing product name from lookup', async () => {
