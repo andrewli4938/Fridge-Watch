@@ -13,6 +13,26 @@ iPhone Safari you can add it to your Home Screen).
 Built by team **Rush Hour** for **CSE 115A: Introduction to Software Engineering**
 (UC Santa Cruz), Fall 2026.
 
+## Course deliverables (for graders)
+
+| What | Where |
+|---|---|
+| Final submission documents | [docs/](docs/) |
+| Release plan and sprint plans | [docs/planning/](docs/planning/) |
+| Graded task files | [docs/tasks/](docs/tasks/), one folder per sprint (`sprint-2/` to `sprint-4/`) |
+| Each task's git history | Branch `task/<task ID>`. Tag `<task ID>-base` marks the task file committed alone, before any code; tag `<task ID>-done` marks the merge. |
+| Tests for each acceptance criterion | Named after the task ID: `test_US_N_T_M_*` in `backend/tests/`, `US-N-T-M …` in frontend `*.test.tsx` files |
+| Feature specs (GitHub Spec Kit) | [specs/](specs/), one folder per feature |
+| Team rules and process | [constitution](.specify/memory/constitution.md), [CONTRIBUTING.md](CONTRIBUTING.md), [docs/workflow.md](docs/workflow.md) |
+| Scrum board | This repository's GitHub Issues: user stories, tasks and bugs, each closed by a linked pull request |
+
+To see a task's history, list its tags and compare them, for example:
+
+```bash
+git tag -l 'US-*'
+git log --oneline US-1-T-9-base^..US-1-T-9-done
+```
+
 ## Contents
 
 - [Features](#features)
